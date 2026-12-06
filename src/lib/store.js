@@ -53,6 +53,7 @@ const fresh = () => ({
   stats: { exercises: 0, perfect: 0, speakOk: 0, reviews: 0, challenges: 0, answers: 0, correct: 0 },
   achievements: {},   // { id: 'YYYY-MM-DD' }
   seen: {},           // очереди «давно не показанных» заданий
+  later: {},          // незаконченное: { ключ упражнения: { path, title, items, at } }
   updatedAt: 0,
 });
 
@@ -84,8 +85,10 @@ function load() {
 }
 
 // Поля, которые у каждого языка свои. XP, серия, статистика и достижения общие.
-const COURSE_FIELDS = ['known', 'srs', 'best', 'done', 'seen'];
-const emptyCourse = () => ({ known: {}, srs: {}, best: {}, done: {}, seen: {}, level: null });
+const COURSE_FIELDS = ['known', 'srs', 'best', 'done', 'seen', 'later'];
+// Только на этом устройстве, на сервер не отправляются
+const LOCAL_FIELDS = ['seen', 'later'];
+const emptyCourse = () => ({ known: {}, srs: {}, best: {}, done: {}, seen: {}, later: {}, level: null });
 const courseOf = (s) => ({ ...Object.fromEntries(COURSE_FIELDS.map((k) => [k, s[k]])), level: s.profile.level });
 
 // Если сохранённое состояние относится к другому языку — меняем прогресс местами
@@ -217,6 +220,31 @@ export function switchLanguage(lang) {
 }
 export const otherCourses = (s = state) => s.courses || {};
 
+/* ---------- Незаконченное: отложенные и брошенные на середине упражнения ---------- */
+const LATER_MAX = 30;       // записей
+const LATER_ITEMS = 40;     // заданий в записи
+export const laterList = (s = state) =>
+  Object.entries(s.later || {}).map(([key, e]) => ({ key, ...e })).sort((a, b) => b.at - a.at);
+export const laterCount = (s = state) => Object.keys(s.later || {}).length;
+export const getLater = (key) => (state.later || {})[key] || null;
+export function saveLater(key, { path, title, items }) {
+  if (!key || !path || !items?.length) return;
+  setState((s) => {
+    const later = { ...(s.later || {}), [key]: { path, title, items: items.slice(0, LATER_ITEMS), at: Date.now() } };
+    const keys = Object.keys(later).sort((a, b) => later[b].at - later[a].at);
+    for (const k of keys.slice(LATER_MAX)) delete later[k];
+    return { ...s, later };
+  }, { silent: true });
+}
+export function dropLater(key) {
+  setState((s) => {
+    if (!s.later?.[key]) return s;
+    const later = { ...s.later };
+    delete later[key];
+    return { ...s, later };
+  }, { silent: true });
+}
+
 // Выбор заданий без повторов: сначала ещё не показанные, потом самые давние
 export function pickFresh(key, pool, n, idOf = (x) => x.id) {
   const byKey = new Map(pool.map((x) => [idOf(x), x]));
@@ -312,7 +340,7 @@ export function mergeProgress(remote) {
     }
     return {
       ...s,
-      ...Object.fromEntries(COURSE_FIELDS.filter((k) => k !== 'seen').map((k) => [k, cur[k]])),
+      ...Object.fromEntries(COURSE_FIELDS.filter((k) => !LOCAL_FIELDS.includes(k)).map((k) => [k, cur[k]])),
       profile: { ...s.profile, level: cur.level || s.profile.level },
       courses,
       stats: maxMap(s.stats, remote.stats),

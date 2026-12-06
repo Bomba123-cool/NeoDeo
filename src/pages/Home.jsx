@@ -1,8 +1,8 @@
 // Главная: цель дня, серия, что учить дальше
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
-import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Music, Trophy, Sparkles, GraduationCap } from 'lucide-react';
-import { useStore, todayXP, currentStreak, dueIds, knownCount } from '../lib/store.js';
+import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Music, Trophy, Sparkles, GraduationCap, Hourglass } from 'lucide-react';
+import { useStore, todayXP, currentStreak, dueIds, knownCount, laterCount } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { Ring, Bar, LevelBadge } from '../components/ui.jsx';
 import { TOPICS, topicsOf, grammarOf, textsOf, levelInfo, ACHIEVEMENTS, WORDS } from '../data/index.js';
@@ -43,6 +43,7 @@ export default function Home() {
   const goal = s.profile.dailyGoal;
   const streak = currentStreak(s);
   const due = dueIds(s).length;
+  const unfinished = laterCount(s);
   const known = knownCount(s);
   const level = s.profile.level || 'A1';
   const step = nextStep(s);
@@ -126,6 +127,11 @@ export default function Home() {
           <span className="tile-icon t-blue"><Repeat2 size={22} /></span>
           <b>Повторение</b>
           <span className="muted small">{due ? `${pl(due, 'слово ждёт', 'слова ждут', 'слов ждут')} повторения` : 'Сегодня всё повторено'}</span>
+        </Link>
+        <Link to="/unfinished" className="tile">
+          <span className="tile-icon t-amber"><Hourglass size={22} /></span>
+          <b>Незаконченное</b>
+          <span className="muted small">{unfinished ? `${pl(unfinished, 'упражнение ждёт', 'упражнения ждут', 'упражнений ждут')} продолжения` : 'Всё доведено до конца'}</span>
         </Link>
         <Link to="/challenge" className="tile">
           <span className="tile-icon t-orange"><Target size={22} /></span>

@@ -4,9 +4,9 @@ import { Avatar } from './Avatar.jsx';
 import { NavLink, Link, useLocation, useMatches, useOutlet, useNavigate } from 'react-router';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
-  House, BookOpen, Repeat2, Puzzle, BookText, Music, Target, Trophy, Settings, Flame, Sparkles, CircleUser, ChevronDown, Check,
+  House, BookOpen, Repeat2, Puzzle, BookText, Music, Target, Trophy, Settings, Flame, Sparkles, CircleUser, ChevronDown, Check, Hourglass,
 } from 'lucide-react';
-import { useStore, currentStreak, dueIds, on } from '../lib/store.js';
+import { useStore, currentStreak, dueIds, on, laterCount } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useToasts, toast, dismiss } from '../lib/toast.js';
 import { configureSpeech } from '../lib/speech.js';
@@ -19,6 +19,7 @@ const NAV = [
   { to: '/', label: 'Главная', icon: House, end: true },
   { to: '/learn', label: 'Курс', icon: BookOpen },
   { to: '/review', label: 'Повторение', icon: Repeat2, badge: 'due' },
+  { to: '/unfinished', label: 'Незаконченное', icon: Hourglass, badge: 'later' },
   { to: '/grammar', label: 'Грамматика', icon: Puzzle },
   { to: '/texts', label: 'Тексты', icon: BookText },
   ...(COURSE.music ? [{ to: '/music', label: 'Музыка', icon: Music }] : []),
@@ -198,6 +199,7 @@ function Stats() {
 
 export function MainLayout() {
   const due = useStore((s) => dueIds(s).length);
+  const unfinished = useStore(laterCount);
   const { user, profile } = useAuth();
   const name = profile?.username || null;
   return (
@@ -211,6 +213,7 @@ export function MainLayout() {
               <Icon size={19} strokeWidth={2} />
               <span>{label}</span>
               {badge === 'due' && due > 0 && <span className="badge">{due > 99 ? '99+' : due}</span>}
+              {badge === 'later' && unfinished > 0 && <span className="badge badge-soft">{unfinished}</span>}
             </NavLink>
           ))}
         </nav>

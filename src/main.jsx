@@ -19,6 +19,7 @@ import Challenge, { ChallengePlay } from './pages/Challenge.jsx';
 import Leaders from './pages/Leaders.jsx';
 import Profile from './pages/Profile.jsx';
 import Settings from './pages/Settings.jsx';
+import Unfinished from './pages/Unfinished.jsx';
 import Auth from './pages/Auth.jsx';
 import Admin from './pages/Admin.jsx';
 import Onboarding from './pages/Onboarding.jsx';
@@ -69,6 +70,7 @@ const router = createHashRouter([
           { path: 'music', element: <MusicList /> },
           { path: 'music/:id', element: <SongPage /> },
           { path: 'review', element: <Review /> },
+          { path: 'unfinished', element: <Unfinished /> },
           { path: 'challenge', element: <Challenge /> },
           { path: 'leaders', element: <Leaders /> },
           { path: 'profile', element: <Profile /> },

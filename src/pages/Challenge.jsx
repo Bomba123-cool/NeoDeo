@@ -81,6 +81,7 @@ export function ChallengePlay() {
       make={() => challengeItems(day, seeded(`neodeo:${day}`))}
       timer
       retryMistakes={false}
+      later={false}
       storeKey={`challenge:${day}`}
       onFinish={async (r) => {
         setState((s) => ({ ...s, done: { ...s.done, [`challenge:${day}`]: day } }), { silent: true });

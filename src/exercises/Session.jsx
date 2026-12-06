@@ -1,11 +1,11 @@
 // Движок упражнения: прогресс, проверка, обратная связь, повтор ошибок, итог
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { X, Check, XCircle, Timer, Sparkles, RotateCcw, ArrowRight, Flame } from 'lucide-react';
+import { X, Check, XCircle, Timer, Sparkles, RotateCcw, ArrowRight, Flame, MicOff, Hourglass } from 'lucide-react';
 import { Item } from './items.jsx';
 import { Bar, Confetti, Ring, Nl } from '../components/ui.jsx';
-import { addXP, answerWord, finishExercise, recordAnswer, currentStreak, useStore, todayXP } from '../lib/store.js';
+import { addXP, answerWord, finishExercise, recordAnswer, currentStreak, useStore, todayXP, getLater, saveLater, dropLater } from '../lib/store.js';
 import { sfx } from '../lib/sounds.js';
 import { stopSpeaking } from '../lib/speech.js';
 import { fmtTime, cx, plural } from '../lib/utils.js';
@@ -13,9 +13,18 @@ import { fmtTime, cx, plural } from '../lib/utils.js';
 export function Session({
   title, back, make, srs = false, storeKey, xpPer = 10, retryMistakes = true, timer = false,
   onFinish, resultExtra, doneTo, doneLabel = 'Готово', emptyText = 'Здесь пока нет заданий.',
+  later = true, // можно ли отложить упражнение в «Незаконченное» (вызов дня — нельзя)
 }) {
   const navigate = useNavigate();
-  const [queue, setQueue] = useState(() => make());
+  const location = useLocation();
+  // Адрес упражнения запоминаем при открытии: при уходе (во время анимации выхода) location уже новый
+  const path = useRef(location.pathname).current;
+  const laterKey = storeKey || path;
+  // «Продолжить» из «Незаконченного» открывает упражнение с теми же заданиями
+  const [queue, setQueue] = useState(() => {
+    const saved = later && location.state?.resume ? getLater(laterKey) : null;
+    return saved?.items?.length ? saved.items : make();
+  });
   const [idx, setIdx] = useState(0);
   const [phase, setPhase] = useState('answer'); // answer | feedback | done
   const [fb, setFb] = useState(null);
@@ -26,8 +35,26 @@ export function Session({
   const started = useRef(performance.now());
   const result = useRef(null);
   const baseCount = useRef(queue.length);
+  const postponed = useRef([]); // задания на произношение, отложенные кнопкой «Не могу говорить»
+  const [shelved, setShelved] = useState(false);
+  const shelvedRef = useRef(false);
 
-  useEffect(() => () => stopSpeaking(), []);
+  // Состояние для сохранения при уходе со страницы (крестик, «назад», меню)
+  const live = useRef({});
+  live.current = { queue, idx, phase, answered: firstTry.current.size };
+  const meta = useRef({});
+  meta.current = { later, laterKey, path, title };
+
+  useEffect(() => () => {
+    stopSpeaking();
+    const { queue: q, idx: i, phase: ph, answered } = live.current;
+    const { later: can, laterKey: key, path, title: t } = meta.current;
+    if (!can || ph === 'done' || shelvedRef.current) return;
+    const rest = q.slice(i + (ph === 'feedback' ? 1 : 0)).map(clean);
+    const items = [...rest, ...postponed.current];
+    // Сохраняем, только если упражнение начато (или что-то отложено) и задания ещё остались
+    if (items.length && (answered > 0 || postponed.current.length)) saveLater(key, { path, title: t, items });
+  }, []);
   useEffect(() => {
     if (!timer || phase === 'done') return undefined;
     const t = setInterval(() => setElapsed(performance.now() - started.current), 500);
@@ -64,10 +91,34 @@ export function Session({
     result.current = { correct, total, pct, xp, ms };
     if (xp > 0) addXP(xp);
     finishExercise(storeKey, pct);
+    if (later) {
+      if (postponed.current.length) saveLater(laterKey, { path, title, items: postponed.current });
+      else dropLater(laterKey);
+    }
     sfx.done();
     setPhase('done');
     onFinish?.(result.current);
-  }, [xpPer, storeKey, onFinish]);
+  }, [xpPer, storeKey, onFinish, later, laterKey, path, title]);
+
+  // «Не могу говорить сейчас»: убираем все оставшиеся задания на произношение и откладываем их
+  const cantSpeak = useCallback(() => {
+    if (phase !== 'answer') return;
+    stopSpeaking();
+    const rest = queue.slice(idx);
+    const speak = rest.filter((it) => it.kind === 'speak');
+    const other = rest.filter((it) => it.kind !== 'speak');
+    postponed.current = [...postponed.current, ...speak.map(clean)];
+    baseCount.current -= speak.filter((it) => !it.retry).length;
+    if (other.length) {
+      setQueue([...queue.slice(0, idx), ...other]);
+      return;
+    }
+    if (baseCount.current > 0) { finish(); return; }
+    // Отвечать было не на что — просто откладываем всё упражнение
+    saveLater(laterKey, { path, title, items: postponed.current });
+    shelvedRef.current = true;
+    setShelved(true);
+  }, [phase, queue, idx, finish, laterKey, path, title]);
 
   const next = useCallback(() => {
     if (phase !== 'feedback') return;
@@ -93,6 +144,7 @@ export function Session({
     mistakes.current = [];
     started.current = performance.now();
     baseCount.current = q.length;
+    postponed.current = [];
     setQueue(q); setIdx(0); setPhase('answer'); setFb(null); setElapsed(0); setRound((r) => r + 1);
   };
 
@@ -103,6 +155,23 @@ export function Session({
       <div className="session">
         <SessionTop title={title} onClose={close} value={0} />
         <div className="session-body center"><p className="muted">{emptyText}</p><Link to={back || '/'} className="btn btn-secondary">Назад</Link></div>
+      </div>
+    );
+  }
+
+  if (shelved) {
+    return (
+      <div className="session result">
+        <motion.div className="result-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+          <div className="eyebrow">{title}</div>
+          <span className="shelved-icon"><Hourglass size={40} /></span>
+          <h2>Отложили на потом</h2>
+          <p className="muted">Задания на произношение ждут вас в разделе «Незаконченное». Вернитесь к ним, когда сможете говорить вслух.</p>
+          <div className="row gap-s wrap center">
+            <Link to={back || '/'} className="btn btn-secondary">Назад</Link>
+            <Link to="/unfinished" className="btn btn-primary">К незаконченному <ArrowRight size={16} /></Link>
+          </div>
+        </motion.div>
       </div>
     );
   }
@@ -124,7 +193,7 @@ export function Session({
       <div className="session-body">
         <AnimatePresence mode="wait">
           <motion.div
-            key={`${round}:${idx}`}
+            key={`${round}:${idx}:${item.uid}`}
             className="item"
             initial={{ opacity: 0, x: 24 }}
             animate={{ opacity: 1, x: 0, transition: { duration: 0.26, ease: [0.2, 0.7, 0.2, 1] } }}
@@ -132,6 +201,11 @@ export function Session({
           >
             {item.title && <div className="item-title">{item.retry && <span className="retry-tag">Повтор ошибки</span>}{item.title}</div>}
             <Item item={item} onAnswer={answer} locked={phase !== 'answer'} />
+            {item.kind === 'speak' && later && phase === 'answer' && (
+              <button type="button" className="btn btn-ghost cant-speak" onClick={cantSpeak}>
+                <MicOff size={16} /> Не могу говорить сейчас
+              </button>
+            )}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -160,6 +234,9 @@ export function Session({
     </div>
   );
 }
+
+// Задание для сохранения: без пометки «повтор ошибки»
+const clean = ({ retry, ...it }) => ({ ...it, uid: String(it.uid).replace(/(:r)+$/, '') });
 
 const PRAISE = ['Верно!', 'Отлично!', 'Goed zo!', 'Так держать!', 'Prima!', 'Точно!', 'Heel goed!'];
 const pickPraise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
