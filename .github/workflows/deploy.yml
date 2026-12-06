@@ -37,7 +37,7 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           # true — после подключения своего почтового сервиса (Resend)
           VITE_EMAIL_READY: ${{ vars.VITE_EMAIL_READY }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
