@@ -152,6 +152,23 @@ for (const x of SONGS) {
   for (const w of x.words || []) if (!str(w[0]) || !str(w[1])) err(`песня ${x.id}`, 'пустое слово или перевод');
 }
 
+// ---------- Произношение ----------
+// Каждое слово и предложение, которое просят произнести, должно засчитываться само с собой.
+// В английском другие варианты предложений — сокращения («What's» вместо «What is»): их тоже засчитываем полностью.
+const { compareSpeech } = await import('../src/lib/speech.js');
+for (const w of WORDS) {
+  const { pct } = compareSpeech(w.nl, w.nl);
+  if (pct !== 100) err(`произношение ${w.id}`, `«${w.nl}» совпадает само с собой только на ${pct}%`);
+}
+for (const l of LEVEL_IDS) for (const x of SENTENCES[l] || []) {
+  const { pct } = compareSpeech(x.nl, x.nl);
+  if (pct !== 100) err(`произношение ${l}`, `«${x.nl}» совпадает само с собой только на ${pct}%`);
+  if (only === 'en') for (const a of x.alts) {
+    const r = compareSpeech(x.nl, a).pct;
+    if (r !== 100) err(`произношение ${l}`, `вариант «${a}» для «${x.nl}» засчитывается только на ${r}%`);
+  }
+}
+
 // ---------- Итог ----------
 const count = {
   темы: TOPICS.length, слова: WORDS.length,

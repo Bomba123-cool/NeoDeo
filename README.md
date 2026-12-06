@@ -94,6 +94,7 @@ npm run dev        # http://localhost:5173
 
 ```bash
 npm run test:content   # структура и корректность контента обоих курсов и песен
+npm run test:speech    # сравнение сказанного с эталоном: сокращения, цифры, омофоны
 npm run test:db        # 223 теста безопасности базы (Postgres прямо в Node через PGlite)
 npm run build          # сборка в dist/
 ```

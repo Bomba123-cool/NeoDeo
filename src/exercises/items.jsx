@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Mic, Square, Play, Volume2, RotateCcw, Check } from 'lucide-react';
 import { Nl, SpeakButton } from '../components/ui.jsx';
-import { speak, stopSpeaking, canSpeak, canRecognize, canRecord, recognize, bestMatch, compareSpeech, SR_ERRORS, startRecording } from '../lib/speech.js';
+import { speak, stopSpeaking, canSpeak, canRecognize, canRecord, recognize, bestMatch, compareTyped, SR_ERRORS, startRecording } from '../lib/speech.js';
 import { checkTyped, normalize, shuffle, cx, lev } from '../lib/utils.js';
 import { getState, bumpStat } from '../lib/store.js';
 import { LANG, COURSE } from '../data/course.js';
@@ -122,7 +122,7 @@ export function TypeItem({ item, onAnswer, locked }) {
     if (locked || res || !val.trim()) return;
     let r = checkTyped(val, item.answers);
     // Для целых предложений прощаем мелкие расхождения в одном-двух словах
-    if (r === 'wrong' && item.loose && Math.max(...item.answers.map((a) => compareSpeech(a, val).pct)) >= 85) r = 'typo';
+    if (r === 'wrong' && item.loose && Math.max(...item.answers.map((a) => compareTyped(a, val).pct)) >= 85) r = 'typo';
     setRes(r);
     const note = r === 'typo' ? 'Почти правильно — проверьте написание.' : r === 'article' ? 'Верно, но не забывайте артикль!' : null;
     // Показываем тот вариант ответа, который ближе всего к написанному
