@@ -1,13 +1,15 @@
 // Профиль: статистика, календарь занятий, достижения
 import { Link, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
-import { Settings, LogOut, Flame, BookOpen, Sparkles, Target, Crown, UserPlus, LogIn } from 'lucide-react';
+import { useState } from 'react';
+import { Settings, LogOut, Flame, BookOpen, Sparkles, Target, Crown, UserPlus, LogIn, Camera } from 'lucide-react';
 import { useStore, knownCount, currentStreak } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { accountsEnabled } from '../lib/backend.js';
 import { ACHIEVEMENTS, GOALS, GRAMMAR, TEXTS } from '../data/index.js';
 import { PageHeader, LevelBadge } from '../components/ui.jsx';
-import { Avatar } from '../components/Layout.jsx';
+import { Avatar } from '../components/Avatar.jsx';
+import { AvatarPicker } from '../components/AvatarPicker.jsx';
 import { addDays, today, cx, plural } from '../lib/utils.js';
 import { toast } from '../lib/toast.js';
 
@@ -37,6 +39,7 @@ export default function Profile() {
   const acc = s.stats.answers ? Math.round((s.stats.correct / s.stats.answers) * 100) : 0;
   const goals = GOALS.filter((g) => s.profile.goals.includes(g.id));
   const name = profile?.username;
+  const [picker, setPicker] = useState(false);
 
   const out = async () => {
     await signOut();
@@ -48,7 +51,12 @@ export default function Profile() {
     <div>
       <PageHeader title="Профиль" actions={<Link to="/settings" className="btn btn-secondary"><Settings size={16} /> Настройки</Link>} />
       <motion.div className="card profile-head" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        {user && name ? <Avatar name={name} size={72} /> : <span className="avatar avatar-guest avatar-xl">?</span>}
+        {user && name ? (
+          <button type="button" className="avatar-edit" onClick={() => setPicker(true)} aria-label="Сменить аватарку" title="Сменить аватарку">
+            <Avatar name={name} avatar={profile?.avatar} size={72} />
+            <span className="avatar-edit-badge"><Camera size={14} /></span>
+          </button>
+        ) : <span className="avatar avatar-guest avatar-xl">?</span>}
         <div className="grow">
           <h2>{user && name ? name : 'Гость'}</h2>
           {user ? (
@@ -79,6 +87,7 @@ export default function Profile() {
       </div>
 
       <Heatmap daily={s.daily} goal={s.profile.dailyGoal} />
+      {user && <AvatarPicker open={picker} onClose={() => setPicker(false)} />}
 
       <div className="card mini-progress">
         <div><b>{GRAMMAR.filter((g) => s.done[`grammar:${g.id}`]).length}/{GRAMMAR.length}</b><span className="muted small">уроков грамматики</span></div>

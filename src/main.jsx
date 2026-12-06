@@ -19,6 +19,7 @@ import Leaders from './pages/Leaders.jsx';
 import Profile from './pages/Profile.jsx';
 import Settings from './pages/Settings.jsx';
 import Auth from './pages/Auth.jsx';
+import Admin from './pages/Admin.jsx';
 import Onboarding from './pages/Onboarding.jsx';
 import { Unsubscribe, Privacy, NotFound } from './pages/Misc.jsx';
 
@@ -67,6 +68,7 @@ const router = createHashRouter([
           { path: 'profile', element: <Profile /> },
           { path: 'settings', element: <Settings /> },
           { path: 'privacy', element: <Privacy /> },
+          { path: 'admin', element: <Admin /> },
           { path: '*', element: <NotFound /> },
         ],
       },

@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
-import { Sun, Moon, Monitor, Palette, Type, Volume2, Bell, User, Database, Download, Trash2, RotateCcw, KeyRound, Mail, LogOut, Check } from 'lucide-react';
+import { Sun, Moon, Monitor, Palette, Type, Volume2, Bell, User, Database, Download, Trash2, RotateCcw, KeyRound, Mail, LogOut, Check, ShieldCheck, ImagePlus } from 'lucide-react';
+import { Avatar } from '../components/Avatar.jsx';
+import { AvatarPicker } from '../components/AvatarPicker.jsx';
 import { useStore, updateSettings, updateProfile, resetProgress, getState, DEFAULT_SETTINGS } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { backend, accountsEnabled, emailReady, humanError } from '../lib/backend.js';
@@ -45,6 +47,13 @@ export default function Settings() {
   const [voices, setVoices] = useState(getVoices());
   useEffect(() => onVoices(setVoices), []);
   const [modal, setModal] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    if (!user) { setIsAdmin(false); return undefined; }
+    let alive = true;
+    backend.adminStatus().then((st) => alive && setIsAdmin(!!st?.admin)).catch(() => {});
+    return () => { alive = false; };
+  }, [user]);
 
   const set = (patch) => updateSettings(patch);
   const exportData = () => {
@@ -163,9 +172,19 @@ export default function Settings() {
         <Section icon={User} title="Аккаунт">
           {user ? (
             <>
+              <Row title="Аватарка" desc="Видна всем в рейтинге и профиле">
+                <button type="button" className="btn btn-secondary" onClick={() => setModal('avatar')}>
+                  <Avatar name={profile?.username} avatar={profile?.avatar} size={22} /> <ImagePlus size={16} /> Изменить
+                </button>
+              </Row>
               <Row title="Имя пользователя" desc="Видно в рейтинге"><AccountField kind="username" initial={profile?.username || ''} onSaved={setUsername} /></Row>
               <Row title="Почта" desc={user.email}><AccountField kind="email" initial="" /></Row>
               <Row title="Пароль"><button type="button" className="btn btn-secondary" onClick={() => setModal('password')}><KeyRound size={16} /> Сменить пароль</button></Row>
+              {isAdmin && (
+                <Row title="Админ-панель" desc="Пользователи, блокировка и удаление. Вход с кодом из приложения">
+                  <Link to="/admin" className="btn btn-secondary"><ShieldCheck size={16} /> Открыть</Link>
+                </Row>
+              )}
               <Row title="Выйти из аккаунта" desc="Прогресс останется на сервере">
                 <button type="button" className="btn btn-ghost" onClick={async () => { await signOut(); navigate('/'); }}><LogOut size={16} /> Выйти</button>
               </Row>
@@ -202,6 +221,7 @@ export default function Settings() {
       </Modal>
       <DeleteModal open={modal === 'delete'} onClose={() => setModal(null)} onConfirm={async () => { await deleteAccount(); toast('Аккаунт удалён'); navigate('/'); }} />
       <PasswordModal open={modal === 'password'} onClose={() => setModal(null)} />
+      {user && <AvatarPicker open={modal === 'avatar'} onClose={() => setModal(null)} />}
     </div>
   );
 }

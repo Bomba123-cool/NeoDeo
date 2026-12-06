@@ -2,6 +2,7 @@
 import { A1 } from './a1.js';
 import { LEVELS, TOPICS_MORE, SENTENCES as S_BASE, GAPS, PLACEMENT, PLACEMENT_PASS } from './levels.js';
 import { TOPICS_EXTRA, SENTENCES_EXTRA } from './extra.js';
+import { TOPICS_VOCAB } from './vocab.js';
 import { GRAMMAR } from './grammar.js';
 import { TEXTS } from './texts.js';
 
@@ -9,7 +10,7 @@ export { LEVELS, GAPS, PLACEMENT, PLACEMENT_PASS, GRAMMAR, TEXTS };
 export const LEVEL_IDS = LEVELS.map((l) => l.id);
 
 // Порядок тем внутри уровня: сначала базовые, затем новые
-const raw = [...A1.map((t) => ({ ...t, level: 'A1' })), ...TOPICS_MORE, ...TOPICS_EXTRA];
+const raw = [...A1.map((t) => ({ ...t, level: 'A1' })), ...TOPICS_MORE, ...TOPICS_EXTRA, ...TOPICS_VOCAB];
 const order = LEVEL_IDS;
 export const TOPICS = raw
   .map((t) => ({

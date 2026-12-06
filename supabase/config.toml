@@ -17,3 +17,8 @@ password_requirements = "letters_digits"
 enable_confirmations = false
 double_confirm_changes = true
 secure_password_change = true
+
+# Двухфакторная защита (код из приложения) — обязательна для админ-панели
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

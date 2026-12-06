@@ -1,5 +1,7 @@
 // Вызов дня: 10 одинаковых для всех заданий на время
 import { useEffect, useState } from 'react';
+import { Avatar } from '../components/Avatar.jsx';
+import { PublicProfile } from '../components/PublicProfile.jsx';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import { Target, Timer, Trophy, ArrowRight, Lock } from 'lucide-react';
@@ -18,6 +20,7 @@ export default function Challenge() {
   const best = useStore((s) => s.best[`challenge:${day}`]);
   const [board, setBoard] = useState(null);
   const [err, setErr] = useState('');
+  const [open, setOpen] = useState(null);
   useEffect(() => {
     if (!accountsEnabled) return;
     backend.challengeBoard().then(setBoard).catch((e) => setErr(humanError(e)));
@@ -39,24 +42,26 @@ export default function Challenge() {
         <>
           <h3 className="section-title">Лучшие сегодня</h3>
           {err && <p className="muted">{err}</p>}
-          {board && <ChallengeBoard board={board} />}
+          {board && <ChallengeBoard board={board} onOpen={setOpen} />}
+          <PublicProfile username={open} onClose={() => setOpen(null)} />
         </>
       )}
     </div>
   );
 }
 
-export function ChallengeBoard({ board }) {
+export function ChallengeBoard({ board, onOpen }) {
   if (!board.rows.length) return <p className="muted">Сегодня ещё никто не проходил вызов. Станьте первым!</p>;
   return (
     <div className="board">
       {board.rows.map((r) => (
-        <div key={`${r.rank}:${r.username}`} className={`board-row${r.me ? ' me' : ''}`}>
+        <button type="button" key={`${r.rank}:${r.username}`} className={`board-row board-btn${r.me ? ' me' : ''}`} onClick={() => onOpen?.(r.username)} disabled={!onOpen}>
           <span className={`rank r${r.rank}`}>{r.rank}</span>
+          <Avatar name={r.username} avatar={r.avatar} size={30} />
           <span className="board-name">{r.username}</span>
           <span className="board-val">{r.score}/{r.total}</span>
           <span className="board-sub"><Timer size={13} /> {fmtTime(r.ms)}</span>
-        </div>
+        </button>
       ))}
       {board.me && !board.rows.some((r) => r.me) && (
         <div className="board-row me"><span className="rank">{board.me.rank}</span><span className="board-name">Вы</span><span className="board-val">{board.me.score}/{board.me.total}</span></div>

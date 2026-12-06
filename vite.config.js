@@ -12,7 +12,7 @@ function csp(env) {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob:${supa ? ` ${supa}` : ''}`,
     "font-src 'self'",
     `connect-src ${connect}`,
     "media-src 'self' blob:",

@@ -30,27 +30,58 @@ await db.exec(`
     email_confirmed_at timestamptz,
     raw_user_meta_data jsonb,
     deleted_at timestamptz,
-    banned_until timestamptz
+    banned_until timestamptz,
+    created_at timestamptz default now(),
+    last_sign_in_at timestamptz
+  );
+  create table auth.sessions (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade
   );
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create function auth.jwt() returns jsonb language sql stable as
+    $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
   grant usage on schema auth to anon, authenticated, service_role;
-  grant execute on function auth.uid() to anon, authenticated, service_role;
+  grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
+
+  -- Упрощённое хранилище Supabase Storage
+  create schema storage;
+  create table storage.buckets (
+    id text primary key, name text not null, public boolean default false,
+    file_size_limit bigint, allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id),
+    name text not null,
+    owner uuid default nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  );
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated, service_role;
+  grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
+  grant select on storage.buckets to anon, authenticated, service_role;
+  grant execute on function storage.foldername(text) to anon, authenticated, service_role;
 `);
 
-const sql = readFileSync(new URL('../supabase/migrations/0001_init.sql', import.meta.url), 'utf8');
-try {
-  await db.exec(sql);
-  ok('миграция 0001_init.sql применяется');
-} catch (e) {
-  bad('миграция 0001_init.sql применяется', e.message);
-  process.exit(1);
+for (const file of ['0001_init.sql', '0003_avatars_admin.sql']) {
+  try {
+    await db.exec(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
+    ok(`миграция ${file} применяется`);
+  } catch (e) {
+    bad(`миграция ${file} применяется`, e.message);
+    process.exit(1);
+  }
 }
 
 // ---------- Помощники ----------
+let AAL = 'aal1'; // уровень входа: aal2 — вход с кодом 2FA
 async function as(role, uid, query, params = []) {
   await db.exec('reset role');
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid || '']);
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [uid ? JSON.stringify({ sub: uid, aal: AAL }) : '']);
   if (role !== 'postgres') await db.exec(`set role ${role}`);
   try {
     return await db.query(query, params);
@@ -263,6 +294,124 @@ const left = one(await db.query(`select
   (select count(*) from public.challenge where user_id = $1)::int as c`, [A]));
 check('удалены пользователь, профиль, опыт и результаты', left.u + left.p + left.x + left.c === 0, JSON.stringify(left));
 check('другие аккаунты не затронуты', one(await db.query('select count(*)::int as n from public.profiles')).n === 3);
+
+// ---------- Аватарки ----------
+console.log('\nАватарки и публичный профиль');
+const TS = '1733500000000';
+await succeeds('можно выбрать готовую аватарку', 'authenticated', B, `update public.profiles set avatar = 'p:fox' where id = $1`, [B]);
+await succeeds('можно поставить своё фото из своей папки', 'authenticated', B, `update public.profiles set avatar = $2 where id = $1`, [B, `u:${B}/${TS}.jpg`]);
+for (const [name, val] of [
+  ['нельзя указать фото из чужой папки', `u:${C}/${TS}.jpg`],
+  ['нельзя указать внешнюю ссылку', 'https://evil.example/x.jpg'],
+  ['нельзя указать javascript:', 'javascript:alert(1)'],
+  ['нельзя указать SVG', `u:${B}/${TS}.svg`],
+  ['нельзя выйти из папки через ../', `u:${B}/../${C}/${TS}.jpg`],
+]) await fails(name, 'authenticated', B, `update public.profiles set avatar = $2 where id = $1`, [B, val], /check constraint|violates/);
+await as('authenticated', B, 'select public.grant_xp(40)');
+r = one(await as('anon', null, `select public.leaderboard('all') as v`)).v;
+check('рейтинг показывает аватарку', r.rows.some((x) => x.username === 'Boris' && x.avatar === `u:${B}/${TS}.jpg`), JSON.stringify(r.rows));
+check('в рейтинге по-прежнему нет id и почты', r.rows.every((x) => !('id' in x) && !('email' in x)));
+const pub = one(await succeeds('гость открывает публичный профиль по имени', 'anon', null, `select public.public_profile('boris') as v`)).v;
+check('профиль содержит имя, аватарку и опыт', pub?.username === 'Boris' && pub.avatar === `u:${B}/${TS}.jpg` && pub.xp >= 40, JSON.stringify(pub));
+check('в публичном профиле нет id, почты, токенов и прогресса',
+  pub && ['id', 'email', 'unsub_token', 'progress', 'settings', 'timezone'].every((k) => !(k in pub)), JSON.stringify(pub));
+check('несуществующий профиль → пусто', one(await as('anon', null, `select public.public_profile('nobody_here') as v`)).v === null);
+
+console.log('\nХранилище фотографий');
+const putObj = (uid, name) => as('authenticated', uid, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [name]);
+await succeeds('загрузка фото в свою папку', 'authenticated', B, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [`${B}/${TS}.jpg`]);
+await fails('загрузка в чужую папку запрещена', 'authenticated', B, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [`${C}/${TS}.jpg`], /row-level security/);
+await fails('загрузка не-JPEG имени запрещена', 'authenticated', B, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [`${B}/evil.svg`], /row-level security/);
+await fails('гость не может загружать', 'anon', null, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [`${B}/${TS}1.jpg`], /row-level security|permission denied/);
+for (let i = 1; i <= 3; i++) await putObj(B, `${B}/${TS}${i}.jpg`);
+await fails('не больше 4 файлов в папке', 'authenticated', B, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [`${B}/${TS}9.jpg`], /row-level security/);
+r = await as('authenticated', C, `select name from storage.objects where bucket_id = 'avatars'`);
+check('чужие файлы через API не видны', r.rows.length === 0, `строк: ${r.rows.length}`);
+r = await as('authenticated', C, `delete from storage.objects where bucket_id = 'avatars' returning name`);
+check('чужие файлы удалить нельзя', r.rows.length === 0);
+const bucket = one(await db.query(`select * from storage.buckets where id = 'avatars'`));
+check('хранилище: публичное чтение, до 256 КБ, только JPEG',
+  bucket?.public === true && Number(bucket.file_size_limit) === 262144 && JSON.stringify(bucket.allowed_mime_types) === '["image/jpeg"]', JSON.stringify(bucket));
+
+// ---------- Админ-панель ----------
+console.log('\nАдмин-панель');
+const ADM = await signUp('owner@example.test', { username: 'Sasha_owner' });
+const ADM2 = await signUp('owner2@example.test', { username: 'Second_owner' });
+await db.query('insert into private.admins (user_id) values ($1), ($2)', [ADM, ADM2]);
+await db.query('insert into auth.sessions (user_id) values ($1), ($1)', [C]);
+
+const ADMIN_CALLS = [
+  ['admin_stats', 'select public.admin_stats()', []],
+  ['admin_users', `select public.admin_users('', 50, 0)`, []],
+  ['admin_delete_user', 'select public.admin_delete_user($1)', [C]],
+  ['admin_ban_user', 'select public.admin_ban_user($1, 24)', [C]],
+  ['admin_clear_avatar', 'select public.admin_clear_avatar($1)', [B]],
+  ['admin_log_list', 'select public.admin_log_list()', []],
+];
+AAL = 'aal2';
+for (const [fn, q, p] of ADMIN_CALLS) await fails(`${fn}: обычный пользователь (даже с 2FA) получает отказ`, 'authenticated', B, q, p, /forbidden/);
+for (const [fn, q, p] of ADMIN_CALLS) await fails(`${fn}: гость получает отказ`, 'anon', null, q, p, /permission denied/);
+AAL = 'aal1';
+for (const [fn, q, p] of ADMIN_CALLS) await fails(`${fn}: админ без кода 2FA получает отказ`, 'authenticated', ADM, q, p, /forbidden/);
+r = one(await as('authenticated', ADM, 'select public.admin_status() as v')).v;
+check('admin_status: админ без 2FA видит admin=true, aal1', r.admin === true && r.aal === 'aal1', JSON.stringify(r));
+r = one(await as('authenticated', B, 'select public.admin_status() as v')).v;
+check('admin_status: обычный пользователь видит admin=false', r.admin === false);
+await fails('список админов недоступен пользователю', 'authenticated', B, 'select * from private.admins', [], /permission denied/);
+await fails('журнал админа недоступен пользователю', 'authenticated', B, 'select * from private.admin_log', [], /permission denied/);
+await fails('пользователь не может назначить себя админом', 'authenticated', B, 'insert into private.admins (user_id) values ($1)', [B], /permission denied/);
+await fails('служебную проверку админа нельзя вызвать напрямую', 'authenticated', B, 'select private.require_admin()', [], /permission denied/);
+
+AAL = 'aal2';
+r = one(await succeeds('админ с 2FA видит статистику', 'authenticated', ADM, 'select public.admin_stats() as v')).v;
+check('…число пользователей верное', r?.users === 5, JSON.stringify(r));
+r = one(await succeeds('админ с 2FA ищет пользователей', 'authenticated', ADM, `select public.admin_users('bor', 50, 0) as v`)).v;
+check('…находит по имени и видит почту', r?.total === 1 && r.rows[0].username === 'Boris' && r.rows[0].email === 'b@example.test', JSON.stringify(r));
+r = one(await as('authenticated', ADM, `select public.admin_users('example.test', 2, 0) as v`)).v;
+check('…поиск по почте и постраничный вывод', r.total === 5 && r.rows.length === 2, JSON.stringify(r).slice(0, 200));
+r = one(await as('authenticated', ADM, `select public.admin_users('%', 50, 0) as v`)).v;
+check('…символ % не работает как шаблон', r.total === 0);
+await fails('админ не может удалить себя', 'authenticated', ADM, 'select public.admin_delete_user($1)', [ADM], /cannot_target_self/);
+await fails('админ не может удалить другого админа', 'authenticated', ADM, 'select public.admin_delete_user($1)', [ADM2], /cannot_target_admin/);
+await fails('админ не может заблокировать другого админа', 'authenticated', ADM, 'select public.admin_ban_user($1, 24)', [ADM2], /cannot_target_admin/);
+await fails('неверный срок блокировки отклоняется', 'authenticated', ADM, 'select public.admin_ban_user($1, -5)', [C], /invalid_duration/);
+await fails('несуществующий пользователь → not_found', 'authenticated', ADM, 'select public.admin_delete_user($1)', ['00000000-0000-0000-0000-000000000000'], /not_found/);
+
+await succeeds('блокировка на 24 часа', 'authenticated', ADM, 'select public.admin_ban_user($1, 24)', [C]);
+r = one(await db.query(`select banned_until > now() + interval '23 hours' as b, (select count(*)::int from auth.sessions where user_id = $1) as s from auth.users where id = $1`, [C]));
+check('…срок установлен, все сеансы завершены', r.b === true && r.s === 0, JSON.stringify(r));
+await succeeds('разблокировка', 'authenticated', ADM, 'select public.admin_ban_user($1, 0)', [C]);
+check('…срок снят', one(await db.query('select banned_until from auth.users where id = $1', [C])).banned_until === null);
+
+r = await as('authenticated', ADM, `select name from storage.objects where bucket_id = 'avatars'`);
+check('админ видит файлы пользователя', r.rows.length === 4, `строк: ${r.rows.length}`);
+r = await as('authenticated', ADM, `delete from storage.objects where bucket_id = 'avatars' and name like $1 returning name`, [`${B}/%`]);
+check('админ удаляет фото пользователя', r.rows.length === 4);
+AAL = 'aal1';
+await putObj(B, `${B}/${TS}.jpg`);
+r = await as('authenticated', ADM, `select name from storage.objects where bucket_id = 'avatars'`);
+check('без 2FA админ чужих файлов не видит', r.rows.length === 0, `строк: ${r.rows.length}`);
+AAL = 'aal2';
+await succeeds('админ убирает аватарку', 'authenticated', ADM, 'select public.admin_clear_avatar($1)', [B]);
+check('…аватарка снята', one(await db.query('select avatar from public.profiles where id = $1', [B])).avatar === null);
+
+await succeeds('админ удаляет аккаунт', 'authenticated', ADM, 'select public.admin_delete_user($1)', [C]);
+r = one(await db.query(`select (select count(*) from auth.users where id = $1)::int as u, (select count(*) from public.profiles where id = $1)::int as p`, [C]));
+check('…пользователь и профиль удалены', r.u + r.p === 0, JSON.stringify(r));
+r = one(await as('authenticated', ADM, 'select public.admin_log_list() as v')).v;
+check('журнал записал все действия админа',
+  JSON.stringify(r.map((x) => x.action).sort()) === JSON.stringify(['ban', 'clear_avatar', 'delete', 'unban']) && r.every((x) => x.admin === 'Sasha_owner'),
+  JSON.stringify(r));
+AAL = 'aal1';
+
+const privDefiners = (await db.query(`
+  select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public', 'private') and p.prosecdef`)).rows;
+check('новые SECURITY DEFINER функции тоже с пустым search_path',
+  privDefiners.every((f) => (f.proconfig || []).some((c) => /^search_path=("")?$/.test(c))), JSON.stringify(privDefiners));
+const privCheck = async (role, fn) => one(await db.query(`select has_function_privilege($1, $2, 'execute') as v`, [role, fn])).v;
+check('функции админа недоступны гостю', !(await privCheck('anon', 'public.admin_delete_user(uuid)')) && !(await privCheck('anon', 'public.admin_users(text,integer,integer)')));
+check('private.check_target закрыта', !(await privCheck('authenticated', 'private.check_target(uuid,uuid)')));
 
 console.log(`\n${failed ? '❌' : '✅'} Пройдено: ${passed}, ошибок: ${failed}\n`);
 process.exit(failed ? 1 : 0);

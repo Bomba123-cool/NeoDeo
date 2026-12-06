@@ -144,6 +144,7 @@ export function AuthProvider({ children }) {
     },
     async refreshProfile() { const p = await backend.loadProfile(); setProfile(p); return p; },
     setUsername(username) { setProfile((p) => (p ? { ...p, username } : p)); },
+    setAvatar(avatar) { setProfile((p) => (p ? { ...p, avatar } : p)); },
   }), [user, profile, ready, recovery]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

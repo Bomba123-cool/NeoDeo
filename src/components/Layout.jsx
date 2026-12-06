@@ -1,5 +1,6 @@
 // Каркас приложения: боковое меню, верхняя и нижняя панели, плавные переходы
 import { useEffect, useState } from 'react';
+import { Avatar } from './Avatar.jsx';
 import { NavLink, Link, useLocation, useMatches, useOutlet, useNavigate } from 'react-router';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
@@ -145,11 +146,6 @@ function Logo() {
   );
 }
 
-function Avatar({ name, size = 32 }) {
-  const ch = [...(name || '?')][0].toUpperCase();
-  const hue = [...(name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0);
-  return <span className="avatar" style={{ '--h': hue, width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{ch}</span>;
-}
 export { Avatar };
 
 function Stats() {
@@ -183,7 +179,7 @@ export function MainLayout() {
         <div className="side-foot">
           <Stats />
           <NavLink to="/profile" className={({ isActive }) => cx('side-user', isActive && 'active')}>
-            {user && name ? <Avatar name={name} /> : <span className="avatar avatar-guest"><CircleUser size={18} /></span>}
+            {user && name ? <Avatar name={name} avatar={profile?.avatar} /> : <span className="avatar avatar-guest"><CircleUser size={18} /></span>}
             <span className="side-user-name">{user && name ? name : 'Гость'}<small>{user ? 'Профиль' : 'Войти или создать аккаунт'}</small></span>
           </NavLink>
           <NavLink to="/settings" className={({ isActive }) => cx('side-link', isActive && 'active')}>
