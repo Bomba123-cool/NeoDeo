@@ -251,7 +251,7 @@ function AccountField({ kind, initial, onSaved }) {
   return (
     <form className="inline-form" onSubmit={save}>
       <input className={cx('input', err && 'invalid')} value={v} onChange={(e) => setV(e.target.value)} placeholder={kind === 'email' ? 'Новая почта' : ''}
-        type={kind === 'email' ? 'email' : 'text'} autoComplete={kind === 'email' ? 'email' : 'username'} maxLength={kind === 'email' ? 254 : 20} aria-label={kind === 'email' ? 'Новая почта' : 'Имя пользователя'} />
+        type={kind === 'email' ? 'email' : 'text'} autoComplete={kind === 'email' ? 'email' : 'nickname'} maxLength={kind === 'email' ? 254 : 20} aria-label={kind === 'email' ? 'Новая почта' : 'Имя пользователя'} />
       <button type="submit" className="btn btn-secondary" disabled={!!err || !v || v === initial || busy}>{kind === 'email' ? <Mail size={16} /> : null}Сохранить</button>
       {err && <span className="field-err">{err}</span>}
     </form>
