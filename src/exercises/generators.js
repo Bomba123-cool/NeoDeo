@@ -1,8 +1,8 @@
 // Генераторы заданий для разных упражнений
 import { WORDS, WORD, SENTENCES, GAPS, LEVEL_IDS, wordsOf } from '../data/index.js';
 import { pickFresh, getState } from '../lib/store.js';
-import { shuffle, sample } from '../lib/utils.js';
-import { COURSE } from '../data/course.js';
+import { shuffle, sample, seeded } from '../lib/utils.js';
+import { COURSE, LANG } from '../data/course.js';
 
 let seq = 0;
 const uid = (s) => `${s}#${++seq}`;
@@ -162,7 +162,25 @@ export function challengeItems(day, rnd) {
     ...words.map((w, i) => ({ ...wordChoice(w, i % 2 ? 'ru2nl' : 'nl2ru', rnd), wordId: null })),
     ...gaps.map(([q, a, wrong, ru]) => ({
       uid: uid(q), kind: 'choice', title: 'Заполните пропуск',
-      prompt: { text: q, lang: 'nl', gap: true, sub: ru }, options: shuffle([a, ...wrong], rnd), answer: a, optLang: 'nl',
+      prompt: { text: q, lang: LANG, gap: true, sub: ru }, options: shuffle([a, ...wrong], rnd), answer: a, optLang: 'nl',
+    })),
+  ];
+  return shuffle(items, rnd).map((it) => ({ ...it, prompt: { ...it.prompt, speak: undefined } }));
+}
+
+// Дуэль с другом: 10 заданий уровня из общего «зерна» — у обоих игроков одинаковые задания
+export const DUEL_LEN = 10;
+export function duelItems(seed, level) {
+  const rnd = seeded(`duel:${seed}:${level}`);
+  const lv = LEVEL_IDS.includes(level) ? level : 'A1';
+  const pool = WORDS.filter((w) => w.level === lv && w.nl.split(' ').length <= 3);
+  const words = shuffle(pool, rnd).slice(0, 7);
+  const gaps = shuffle(GAPS[lv] || [], rnd).slice(0, 3);
+  const items = [
+    ...words.map((w, i) => ({ ...wordChoice(w, i % 2 ? 'ru2nl' : 'nl2ru', rnd), wordId: null })),
+    ...gaps.map(([q, a, wrong, ru]) => ({
+      uid: uid(q), kind: 'choice', title: 'Заполните пропуск',
+      prompt: { text: q, lang: LANG, gap: true, sub: ru }, options: shuffle([a, ...wrong], rnd), answer: a, optLang: 'nl',
     })),
   ];
   return shuffle(items, rnd).map((it) => ({ ...it, prompt: { ...it.prompt, speak: undefined } }));

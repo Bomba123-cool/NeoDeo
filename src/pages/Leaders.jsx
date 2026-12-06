@@ -58,7 +58,7 @@ export default function Leaders() {
                       <div className="podium">
                         {[1, 0, 2].map((i) => data.rows[i] && (
                           <button type="button" key={i} className={`podium-col p${i + 1}${data.rows[i].me ? ' me' : ''}`} onClick={() => setOpen(data.rows[i].username)}>
-                            <Avatar name={data.rows[i].username} avatar={data.rows[i].avatar} size={i === 0 ? 64 : 52} />
+                            <Avatar name={data.rows[i].username} avatar={data.rows[i].avatar} size={i === 0 ? 64 : 52} xp={data.rows[i].total ?? null} />
                             <b>{data.rows[i].username}</b>
                             <span className="muted small">{data.rows[i].xp} XP</span>
                             <div className="podium-step">{i + 1}</div>
@@ -69,7 +69,7 @@ export default function Leaders() {
                         {data.rows.slice(3).map((r) => (
                           <button type="button" key={r.rank} className={`board-row board-btn${r.me ? ' me' : ''}`} onClick={() => setOpen(r.username)}>
                             <span className="rank">{r.rank}</span>
-                            <Avatar name={r.username} avatar={r.avatar} size={30} />
+                            <Avatar name={r.username} avatar={r.avatar} size={30} xp={r.total ?? null} />
                             <span className="board-name">{r.username} <LevelBadge level={r.level} /></span>
                             {r.streak > 0 && <span className="board-sub"><Flame size={13} /> {r.streak}</span>}
                             <span className="board-val">{r.xp} XP</span>

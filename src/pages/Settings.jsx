@@ -23,6 +23,19 @@ const ACCENTS = [
 const SCALES = [{ value: 0.9, label: 'S' }, { value: 1, label: 'M' }, { value: 1.12, label: 'L' }, { value: 1.25, label: 'XL' }];
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
+function OnlineSwitch({ initial }) {
+  const [on, setOn] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setOn(initial), [initial]);
+  const change = async (v) => {
+    setOn(v); setBusy(true);
+    try { await backend.saveProfile({ showOnline: v }); }
+    catch (e) { setOn(!v); toast(humanError(e), { kind: 'error' }); }
+    setBusy(false);
+  };
+  return <Switch checked={on} disabled={busy} onChange={change} label="Статус в сети" />;
+}
+
 function Row({ title, desc, children, wide }) {
   return (
     <div className={cx('set-row', wide && 'set-row-wide')}>
@@ -180,6 +193,9 @@ export default function Settings() {
                 <button type="button" className="btn btn-secondary" onClick={() => setModal('avatar')}>
                   <Avatar name={profile?.username} avatar={profile?.avatar} size={22} /> <ImagePlus size={16} /> Изменить
                 </button>
+              </Row>
+              <Row title="Показывать друзьям, что я в сети" desc="Друзья видят «в сети» и когда вы заходили в последний раз. Остальным это не видно никогда">
+                <OnlineSwitch initial={profile?.showOnline !== false} />
               </Row>
               <Row title="Имя пользователя" desc="Видно в рейтинге"><AccountField kind="username" initial={profile?.username || ''} onSaved={setUsername} /></Row>
               <Row title="Почта" desc={user.email}><AccountField kind="email" initial="" /></Row>

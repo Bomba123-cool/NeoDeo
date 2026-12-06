@@ -5,6 +5,7 @@ import { today, addDays, shuffle, debounce, userTimezone } from './utils.js';
 import { newCard, review } from './srs.js';
 import { WORD, GRAMMAR, TEXTS } from '../data/index.js';
 import { LANG, saveLang } from '../data/course.js';
+import { levelStart } from './levels.js';
 
 const KEY = 'neodeo:v3';
 const LEGACY_KEY = 'neodeo:v2';
@@ -54,6 +55,9 @@ const fresh = () => ({
   achievements: {},   // { id: 'YYYY-MM-DD' }
   seen: {},           // очереди «давно не показанных» заданий
   later: {},          // незаконченное: { ключ упражнения: { path, title, items, at } }
+  day: null,          // счётчики сегодняшнего дня для заданий дня: { d, answers, correct, exercises, perfect, reviews, words, combo, speak, duels }
+  claimed: {},        // разовые награды: задания дня, сундуки, победы в дуэлях { ключ: 'YYYY-MM-DD' }
+  quests: null,       // задания дня: { d: 'YYYY-MM-DD', ids: [...] }
   updatedAt: 0,
 });
 
@@ -147,6 +151,44 @@ export const knownCount = (s = state) => Object.keys(s.known).length;
 export const dueIds = (s = state, day = today()) =>
   Object.entries(s.srs).filter(([id, c]) => WORD[id] && c.d <= day).sort((a, b) => a[1].d.localeCompare(b[1].d)).map(([id]) => id);
 
+/* ---------- Счётчики дня (для заданий дня) ---------- */
+export const dayStats = (s = state) => (s.day?.d === today() ? s.day : { d: today() });
+const bumpDay = (s, patch) => {
+  const cur = dayStats(s);
+  const next = { ...cur };
+  for (const [k, v] of Object.entries(patch)) next[k] = k === 'combo' ? Math.max(cur.combo || 0, v) : (cur[k] || 0) + v;
+  return { ...s, day: next };
+};
+export function trackDay(patch) { setState((s) => bumpDay(s, patch), { silent: true }); }
+
+// Разовая награда: true, если ключ ещё не забирали (и сразу помечает его).
+// Отметки старше 60 дней удаляем — награды привязаны к свежим событиям.
+const CLAIM_DAYS = 60;
+export function claimOnce(key) {
+  if (state.claimed?.[key]) return false;
+  const from = addDays(today(), -CLAIM_DAYS);
+  setState((s) => {
+    const claimed = Object.fromEntries(Object.entries(s.claimed || {}).filter(([, d]) => d >= from));
+    return { ...s, claimed: { ...claimed, [key]: today() } };
+  }, { silent: true });
+  return true;
+}
+export function setQuests(ids) {
+  setState((s) => ({ ...s, quests: { d: today(), ids } }), { silent: true });
+}
+export const isClaimed = (key, s = state) => !!s.claimed?.[key];
+
+// Лучшее комбо (правильные ответы подряд)
+export function recordCombo(n) {
+  setState((s) => {
+    if ((s.stats.maxCombo || 0) >= n && (dayStats(s).combo || 0) >= n) return s;
+    return bumpDay({ ...s, stats: { ...s.stats, maxCombo: Math.max(s.stats.maxCombo || 0, n) } }, { combo: n });
+  });
+}
+export function setStatMax(name, v) {
+  setState((s) => ((s.stats[name] || 0) >= v ? s : { ...s, stats: { ...s.stats, [name]: v } }));
+}
+
 /* ---------- Действия ---------- */
 export function addXP(n) {
   if (!(n > 0)) return;
@@ -164,12 +206,13 @@ export function answerWord(id, grade) {
   setState((s) => {
     const card = review(s.srs[id] || (grade === 'again' ? null : newCard()), grade);
     const known = grade === 'again' ? s.known : { ...s.known, [id]: 1 };
-    return { ...s, srs: { ...s.srs, [id]: card }, known };
+    const fresh = grade !== 'again' && !s.known[id];
+    return fresh ? bumpDay({ ...s, srs: { ...s.srs, [id]: card }, known }, { words: 1 }) : { ...s, srs: { ...s.srs, [id]: card }, known };
   });
 }
 export function reviewWord(id, grade) {
   answerWord(id, grade);
-  setState((s) => ({ ...s, stats: { ...s.stats, reviews: s.stats.reviews + 1 } }));
+  setState((s) => bumpDay({ ...s, stats: { ...s.stats, reviews: s.stats.reviews + 1 } }, { reviews: 1 }));
 }
 export function setKnown(id, on) {
   setState((s) => {
@@ -182,21 +225,29 @@ export function setKnown(id, on) {
 }
 
 export function recordAnswer(ok) {
-  setState((s) => ({ ...s, stats: { ...s.stats, answers: s.stats.answers + 1, correct: s.stats.correct + (ok ? 1 : 0) } }), { silent: true });
+  setState((s) => bumpDay({ ...s, stats: { ...s.stats, answers: s.stats.answers + 1, correct: s.stats.correct + (ok ? 1 : 0) } }, { answers: 1, correct: ok ? 1 : 0 }), { silent: true });
 }
 
 export function finishExercise(key, pct) {
-  setState((s) => ({
+  const h = new Date().getHours();
+  setState((s) => bumpDay({
     ...s,
     best: key ? { ...s.best, [key]: Math.max(s.best[key] || 0, pct) } : s.best,
-    stats: { ...s.stats, exercises: s.stats.exercises + 1, perfect: s.stats.perfect + (pct === 100 ? 1 : 0) },
-  }));
+    stats: {
+      ...s.stats, exercises: s.stats.exercises + 1, perfect: s.stats.perfect + (pct === 100 ? 1 : 0),
+      night: (s.stats.night || 0) + (h < 5 ? 1 : 0), early: (s.stats.early || 0) + (h >= 5 && h < 7 ? 1 : 0),
+    },
+  }, { exercises: 1, perfect: pct === 100 ? 1 : 0 }));
 }
 export function markDone(key) {
   setState((s) => (s.done[key] ? s : { ...s, done: { ...s.done, [key]: today() } }));
 }
+const DAY_OF_STAT = { speakOk: 'speak', duels: 'duels' };
 export function bumpStat(name, by = 1) {
-  setState((s) => ({ ...s, stats: { ...s.stats, [name]: (s.stats[name] || 0) + by } }));
+  setState((s) => {
+    const next = { ...s, stats: { ...s.stats, [name]: (s.stats[name] || 0) + by } };
+    return DAY_OF_STAT[name] ? bumpDay(next, { [DAY_OF_STAT[name]]: by }) : next;
+  });
 }
 export function updateSettings(patch) {
   setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }), { silent: true });
@@ -211,11 +262,11 @@ export function resetProgress() {
 export function resetAll() { state = fresh(); persist.flush(); subs.forEach((fn) => fn()); }
 
 // Смена изучаемого языка: сохраняем всё и перезагружаем страницу с другим курсом
-export function switchLanguage(lang) {
+export function switchLanguage(lang, hash = '#/') {
   if (lang === LANG) return;
   persist.flush();
   saveLang(lang);
-  window.location.hash = '#/';
+  window.location.hash = hash;
   window.location.reload();
 }
 export const otherCourses = (s = state) => s.courses || {};
@@ -278,6 +329,28 @@ const RULES = {
   challenge: (s) => s.stats.challenges >= 1,
   goal: (s) => todayXP(s) >= s.profile.dailyGoal,
   xp1000: (s) => s.xp >= 1000,
+  words500: (s) => knownCount(s) >= 500,
+  streak14: (s) => s.streak >= 14,
+  streak100: (s) => s.streak >= 100,
+  perfect10: (s) => s.stats.perfect >= 10,
+  combo10: (s) => (s.stats.maxCombo || 0) >= 10,
+  combo25: (s) => (s.stats.maxCombo || 0) >= 25,
+  answers1000: (s) => s.stats.answers >= 1000,
+  xp5000: (s) => s.xp >= 5000,
+  xp10000: (s) => s.xp >= 10000,
+  level10: (s) => s.xp >= levelStart(10),
+  friend: (s) => (s.stats.friends || 0) >= 1,
+  friends5: (s) => (s.stats.friends || 0) >= 5,
+  duel: (s) => (s.stats.duels || 0) >= 1,
+  duelwin5: (s) => (s.stats.duelWins || 0) >= 5,
+  racewin: (s) => (s.stats.raceWins || 0) >= 1,
+  quests: (s) => (s.stats.questDays || 0) >= 1,
+  quests10: (s) => (s.stats.questDays || 0) >= 10,
+  chest: (s) => (s.stats.chests || 0) >= 1,
+  night: (s) => (s.stats.night || 0) >= 1,
+  early: (s) => (s.stats.early || 0) >= 1,
+  song: (s) => Object.keys(s.done).some((k) => k.startsWith('song:')),
+  bilingual: (s) => Object.values(s.courses || {}).some((c) => Object.keys(c.known || {}).length >= 10) && knownCount(s) >= 10,
 };
 function checkAchievements() {
   const got = [];
@@ -297,7 +370,9 @@ export const progressSnapshot = (s = state) => {
   const daily = Object.fromEntries(Object.entries(s.daily).filter(([d]) => d >= from));
   // Прогресс других языков уходит на сервер без очередей заданий (seen) — они нужны только на этом устройстве
   const courses = Object.fromEntries(Object.entries(s.courses || {}).map(([l, c]) => [l, { known: c.known, srs: c.srs, best: c.best, done: c.done, level: c.level }]));
-  return { lang: LANG, level: s.profile.level, known: s.known, srs: s.srs, best: s.best, done: s.done, courses, stats: s.stats, achievements: s.achievements, daily };
+  // Разовые награды и задания дня — чтобы на другом устройстве не получить их второй раз
+  const claimed = Object.fromEntries(Object.entries(s.claimed || {}).filter(([, d]) => d >= addDays(today(), -45)));
+  return { lang: LANG, level: s.profile.level, known: s.known, srs: s.srs, best: s.best, done: s.done, courses, stats: s.stats, achievements: s.achievements, daily, claimed, day: s.day, quests: s.quests };
 };
 
 // Слияние локального и серверного прогресса: ничего не теряем.
@@ -326,6 +401,30 @@ function mergeCourse(mine, theirs, valid) {
     level: mine.level || (typeof theirs.level === 'string' ? theirs.level : null),
   };
 }
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+function mergeClaimed(mine = {}, theirs) {
+  const out = { ...mine };
+  if (!isObj(theirs)) return out;
+  for (const [k, v] of Object.entries(theirs).slice(0, 2000)) {
+    if (k.length <= 80 && /^[a-z]+:[\w:-]+$/i.test(k) && typeof v === 'string' && DAY_RE.test(v) && !out[k]) out[k] = v;
+  }
+  return out;
+}
+// Счётчики дня с двух устройств: берём больший (без двойного счёта при повторной синхронизации)
+function mergeDay(mine, theirs) {
+  const t = today();
+  if (!isObj(theirs) || theirs.d !== t) return mine;
+  const clean = Object.fromEntries(Object.entries(theirs).filter(([k, v]) => k !== 'd' && typeof v === 'number' && v >= 0 && v < 100000));
+  return mine?.d === t ? { ...maxMap(mine, clean), d: t } : { ...clean, d: t };
+}
+function mergeQuests(mine, theirs) {
+  const t = today();
+  if (mine?.d === t) return mine;
+  if (isObj(theirs) && theirs.d === t && Array.isArray(theirs.ids) && theirs.ids.length <= 5 && theirs.ids.every((x) => typeof x === 'string' && x.length <= 20)) {
+    return { d: t, ids: theirs.ids };
+  }
+  return mine;
+}
 export function mergeProgress(remote) {
   if (!isObj(remote)) return;
   const rLang = typeof remote.lang === 'string' ? remote.lang : 'nl';
@@ -346,6 +445,9 @@ export function mergeProgress(remote) {
       stats: maxMap(s.stats, remote.stats),
       daily: maxMap(s.daily, remote.daily),
       achievements: { ...(isObj(remote.achievements) ? remote.achievements : {}), ...s.achievements },
+      claimed: mergeClaimed(s.claimed, remote.claimed),
+      day: mergeDay(s.day, remote.day),
+      quests: mergeQuests(s.quests, remote.quests),
     };
   }, { silent: true });
 }

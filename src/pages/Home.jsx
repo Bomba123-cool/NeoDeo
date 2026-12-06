@@ -1,7 +1,7 @@
 // Главная: цель дня, серия, что учить дальше
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
-import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Music, Trophy, Sparkles, GraduationCap, Hourglass } from 'lucide-react';
+import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Music, Trophy, GraduationCap, Hourglass, Swords } from 'lucide-react';
 import { useStore, todayXP, currentStreak, dueIds, knownCount, laterCount } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { Ring, Bar, LevelBadge } from '../components/ui.jsx';
@@ -9,6 +9,8 @@ import { TOPICS, topicsOf, grammarOf, textsOf, levelInfo, ACHIEVEMENTS, WORDS } 
 import { greeting, pl, plural, addDays, today, cx } from '../lib/utils.js';
 import { accountsEnabled } from '../lib/backend.js';
 import { LANG, COURSE } from '../data/course.js';
+import { QuestsCard, ChestCard, ChestHint, LevelStat, WhatsNew } from '../components/HomeExtras.jsx';
+import { NewBadge } from '../components/NewBadge.jsx';
 
 const stagger = { animate: { transition: { staggerChildren: 0.05 } } };
 const rise = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.2, 0.7, 0.2, 1] } } };
@@ -76,6 +78,9 @@ export default function Home() {
         )}
       </motion.section>
 
+      <ChestCard />
+      <WhatsNew />
+
       <div className="home-grid">
         <motion.section variants={rise} className="card next-card">
           <div className="next-icon">{step.emoji || <StepIcon size={26} />}</div>
@@ -101,14 +106,17 @@ export default function Home() {
                 </span>
               ))}
             </div>
+            <ChestHint />
           </div>
         </motion.section>
 
         <motion.div variants={rise} className="stat-row">
           <div className="stat"><Flame size={20} className="c-streak" /><b>{streak}</b><span>{plural(streak, 'день', 'дня', 'дней')} подряд</span></div>
           <div className="stat"><BookOpen size={20} className="c-accent" /><b>{known}</b><span>{plural(known, 'слово', 'слова', 'слов')} выучено</span></div>
-          <div className="stat"><Sparkles size={20} className="c-xp" /><b>{s.xp}</b><span>XP всего</span></div>
+          <LevelStat />
         </motion.div>
+
+        <motion.div variants={rise} className="quests-wrap"><QuestsCard /></motion.div>
 
         <motion.section variants={rise} className="card level-card">
           <div className="row between">
@@ -133,6 +141,11 @@ export default function Home() {
           <b>Незаконченное</b>
           <span className="muted small">{unfinished ? `${pl(unfinished, 'упражнение ждёт', 'упражнения ждут', 'упражнений ждут')} продолжения` : 'Всё доведено до конца'}</span>
         </Link>
+        <Link to="/friends" className="tile">
+          <span className="tile-icon t-red"><Swords size={22} /></span>
+          <b>Вызов друзьям <NewBadge id="friends" /></b>
+          <span className="muted small">Дуэли и недельные гонки с друзьями</span>
+        </Link>
         <Link to="/challenge" className="tile">
           <span className="tile-icon t-orange"><Target size={22} /></span>
           <b>Вызов дня</b>
@@ -153,6 +166,11 @@ export default function Home() {
           <b>Музыка</b>
           <span className="muted small">Хиты на нидерландском: слушаем и разбираем слова</span>
         </Link>}
+        <Link to="/leaders" className="tile">
+          <span className="tile-icon t-gold"><Trophy size={22} /></span>
+          <b>Рейтинг</b>
+          <span className="muted small">Кто набрал больше всех опыта за неделю</span>
+        </Link>
       </motion.div>
 
       {accountsEnabled && !user && (

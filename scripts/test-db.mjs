@@ -66,7 +66,7 @@ await db.exec(`
   grant execute on function storage.foldername(text) to anon, authenticated, service_role;
 `);
 
-for (const file of ['0001_init.sql', '0003_avatars_admin.sql']) {
+for (const file of ['0001_init.sql', '0003_avatars_admin.sql', '0004_social.sql']) {
   try {
     await db.exec(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
     ok(`миграция ${file} применяется`);
@@ -403,6 +403,117 @@ check('журнал записал все действия админа',
   JSON.stringify(r.map((x) => x.action).sort()) === JSON.stringify(['ban', 'clear_avatar', 'delete', 'unban']) && r.every((x) => x.admin === 'Sasha_owner'),
   JSON.stringify(r));
 AAL = 'aal1';
+
+
+// ---------- Друзья, присутствие, дуэли, гонки ----------
+console.log('\nДрузья, статус «в сети», дуэли и гонки');
+const F1 = await signUp('f1@example.test', { username: 'Fenna' });
+const F2 = await signUp('f2@example.test', { username: 'Gerrit' });
+const F3 = await signUp('f3@example.test', { username: 'Hanna' });
+const val = async (role, uid, q, p = []) => one(await as(role, uid, q, p))?.v;
+
+await fails('гость не видит таблицу друзей', 'anon', null, 'select * from public.friendships', [], /permission denied/);
+await fails('пользователь не читает таблицу друзей напрямую', 'authenticated', F1, 'select * from public.friendships', [], /permission denied/);
+await fails('пользователь не пишет в таблицу дуэлей напрямую', 'authenticated', F1,
+  `insert into public.duels (challenger, opponent, lang, level, seed, c_score, c_ms) values ($1, $2, 'nl', 'A1', 1, 10, 9000)`, [F1, F2], /permission denied/);
+await fails('гость не вызывает friends_list', 'anon', null, 'select public.friends_list()', [], /permission denied/);
+await fails('нельзя отправить заявку несуществующему', 'authenticated', F1, `select public.friend_request('nobody_here')`, [], /user_not_found/);
+await fails('нельзя добавить себя', 'authenticated', F1, `select public.friend_request('fenna')`, [], /cannot_friend_self/);
+
+check('заявка отправлена (имя без учёта регистра)', (await val('authenticated', F1, `select public.friend_request('  GERRIT ') as v`)).status === 'sent');
+check('повторная заявка не дублируется', (await val('authenticated', F1, `select public.friend_request('Gerrit') as v`)).status === 'sent'
+  && one(await db.query('select count(*)::int as n from public.friendships')).n === 1);
+let fl = await val('authenticated', F2, 'select public.friends_list() as v');
+check('получатель видит входящую заявку', fl.incoming.length === 1 && fl.incoming[0].username === 'Fenna' && fl.friends.length === 0);
+check('отправитель видит исходящую', (await val('authenticated', F1, 'select public.friends_list() as v')).outgoing[0]?.username === 'Gerrit');
+await fails('чужую заявку не принять за другого', 'authenticated', F3, 'select public.friend_respond($1, true)', [F1], /not_found/);
+await fails('отправитель не может принять свою же заявку', 'authenticated', F1, 'select public.friend_respond($1, true)', [F2], /not_found/);
+
+// Статус «в сети» не виден, пока вы не друзья
+await succeeds('touch_presence работает', 'authenticated', F2, 'select public.touch_presence()');
+r = one(await as('authenticated', F1, `select public.public_profile('Gerrit') as v`)).v;
+check('до дружбы статус «в сети» скрыт', r.online === null && r.last_seen === null && r.relation === 'sent', JSON.stringify(r));
+await fails('дуэль не с другом запрещена', 'authenticated', F1, `select public.duel_create($1, 'nl', 'A1', 7, 8, 30000)`, [F2], /not_friends/);
+await fails('гонка не с другом запрещена', 'authenticated', F1, 'select public.race_create($1)', [F2], /not_friends/);
+
+check('заявка принята', (await val('authenticated', F2, 'select public.friend_respond($1, true) as v', [F1])).status === 'friends');
+fl = await val('authenticated', F1, 'select public.friends_list() as v');
+check('теперь оба друзья, Gerrit в сети', fl.friends.length === 1 && fl.friends[0].username === 'Gerrit' && fl.friends[0].online === true && !!fl.friends[0].last_seen, JSON.stringify(fl.friends));
+r = one(await as('authenticated', F1, `select public.public_profile('Gerrit') as v`)).v;
+check('профиль друга показывает «в сети» и отношение', r.online === true && r.relation === 'friends');
+r = one(await as('anon', null, `select public.public_profile('Gerrit') as v`)).v;
+check('гостю статус «в сети» не виден', r.online === null && r.last_seen === null && r.relation === null);
+
+await succeeds('скрываем свой статус', 'authenticated', F2, 'update public.profiles set show_online = false where id = $1', [F2]);
+fl = await val('authenticated', F1, 'select public.friends_list() as v');
+check('при show_online = false друг не видит статус', fl.friends[0].online === false && fl.friends[0].last_seen === null);
+await fails('last_seen нельзя подделать напрямую', 'authenticated', F2, `update public.profiles set last_seen = now() + interval '1 year' where id = $1`, [F2], /permission denied/);
+await succeeds('возвращаем статус', 'authenticated', F2, 'update public.profiles set show_online = true where id = $1', [F2]);
+
+// Встречная заявка и отказ
+check('встречная заявка сразу делает друзьями', (await (async () => {
+  await as('authenticated', F3, `select public.friend_request('Fenna')`);
+  return (await val('authenticated', F1, `select public.friend_request('Hanna') as v`)).status;
+})()) === 'friends');
+await succeeds('Hanna удаляет из друзей', 'authenticated', F3, 'select public.friend_remove($1)', [F1]);
+await as('authenticated', F3, `select public.friend_request('Gerrit')`);
+check('отклонение заявки', (await val('authenticated', F2, 'select public.friend_respond($1, false) as v', [F3])).status === 'declined');
+fl = await val('authenticated', F3, 'select public.friends_list() as v');
+check('отправителю отказ не показывается (заявка «ждёт»)', fl.outgoing.length === 1 && fl.friends.length === 0);
+check('у получателя отклонённой заявки нет во входящих', (await val('authenticated', F2, 'select public.friends_list() as v')).incoming.length === 0);
+check('повтор отклонённой заявки ничего не меняет', (await val('authenticated', F3, `select public.friend_request('Gerrit') as v`)).status === 'sent'
+  && (await val('authenticated', F2, 'select public.friends_list() as v')).incoming.length === 0);
+
+r = await val('authenticated', F3, 'select public.friend_suggestions() as v');
+check('подсказки не включают себя', Array.isArray(r) && !r.some((x) => x.username === 'Hanna'));
+
+// Дуэли
+await fails('дуэль с неверным результатом отклоняется', 'authenticated', F1, `select public.duel_create($1, 'nl', 'A1', 7, 11, 30000)`, [F2], /invalid_result/);
+await fails('дуэль со слишком быстрым временем отклоняется', 'authenticated', F1, `select public.duel_create($1, 'nl', 'A1', 7, 10, 100)`, [F2], /invalid_result/);
+await fails('дуэль с неизвестным языком отклоняется', 'authenticated', F1, `select public.duel_create($1, 'xx', 'A1', 7, 5, 30000)`, [F2], /invalid_result/);
+const D1 = (await val('authenticated', F1, `select public.duel_create($1, 'nl', 'A2', 12345, 8, 40000) as v`, [F2]));
+check('дуэль создана', !!D1);
+let dl = await val('authenticated', F2, 'select public.duels_list() as v');
+check('соперник видит вызов, но не чужой результат', dl.incoming.length === 1 && dl.incoming[0].seed === 12345 && !('my_score' in dl.incoming[0]) && !JSON.stringify(dl.incoming[0]).includes('40000'));
+check('счётчик входящих в touch_presence', (await val('authenticated', F2, 'select public.touch_presence() as v')).duels === 1);
+await fails('автор не может сыграть за соперника', 'authenticated', F1, 'select public.duel_play($1, 10, 9000)', [D1], /not_found/);
+await fails('посторонний не может сыграть', 'authenticated', F3, 'select public.duel_play($1, 10, 9000)', [D1], /not_found/);
+r = await val('authenticated', F2, 'select public.duel_play($1, 8, 35000) as v', [D1]);
+check('ничья по очкам решается временем (быстрее — победа)', r.result === 'win' && r.their_score === 8, JSON.stringify(r));
+await fails('второй раз сыграть нельзя', 'authenticated', F2, 'select public.duel_play($1, 10, 9000)', [D1], /duel_closed/);
+dl = await val('authenticated', F1, 'select public.duels_list() as v');
+check('у автора дуэль в истории как поражение', dl.history[0]?.result === 'loss' && dl.history[0]?.their_score === 8);
+check('счёт побед в списке друзей', (await val('authenticated', F2, 'select public.friends_list() as v')).friends[0].wins === 1);
+
+const D2 = await val('authenticated', F1, `select public.duel_create($1, 'en', 'B1', 99, 5, 60000) as v`, [F2]);
+await db.query(`update public.duels set expires_at = now() - interval '1 minute' where id = $1`, [D2]);
+await fails('просроченную дуэль сыграть нельзя', 'authenticated', F2, 'select public.duel_play($1, 9, 20000)', [D2], /duel_expired/);
+check('просроченная дуэль в истории', (await val('authenticated', F2, 'select public.duels_list() as v')).history.some((h) => h.state === 'expired'));
+const D3 = await val('authenticated', F1, `select public.duel_create($1, 'nl', 'A1', 5, 5, 60000) as v`, [F2]);
+await fails('посторонний не может отклонить', 'authenticated', F3, 'select public.duel_close($1)', [D3], /not_found/);
+await succeeds('соперник отклоняет дуэль', 'authenticated', F2, 'select public.duel_close($1)', [D3]);
+for (let i = 0; i < 3; i++) await as('authenticated', F1, `select public.duel_create($1, 'nl', 'A1', ${i + 10}, 5, 60000)`, [F2]);
+await fails('не больше трёх открытых дуэлей одному другу', 'authenticated', F1, `select public.duel_create($1, 'nl', 'A1', 50, 5, 60000)`, [F2], /duel_limit/);
+
+// Гонки
+await db.query(`insert into public.xp_daily (user_id, day, amount) values ($1, $3, 120), ($2, $3, 80)`, [F1, F2, one(await db.query(`select (now() at time zone 'Europe/Amsterdam')::date as d`)).d]);
+const R1 = await val('authenticated', F1, 'select public.race_create($1) as v', [F2]);
+check('гонка создана', !!R1);
+await fails('вторая гонка той же паре на этой неделе запрещена', 'authenticated', F2, 'select public.race_create($1)', [F1], /race_exists/);
+await fails('автор не может принять свою гонку', 'authenticated', F1, 'select public.race_respond($1, true)', [R1], /not_found/);
+await succeeds('соперник принимает гонку', 'authenticated', F2, 'select public.race_respond($1, true)', [R1]);
+r = await val('authenticated', F2, 'select public.races_list() as v');
+check('гонка считает опыт недели', r.current[0]?.status === 'active' && r.current[0].my_xp === 80 && r.current[0].their_xp === 120, JSON.stringify(r.current));
+
+// Удаление из друзей закрывает открытые вызовы
+await succeeds('удаление из друзей', 'authenticated', F2, 'select public.friend_remove($1)', [F1]);
+check('открытые дуэли бывших друзей закрыты', one(await db.query(`select count(*)::int as n from public.duels where status = 'pending' and (challenger = $1 or opponent = $1)`, [F1])).n === 0);
+check('после удаления друзей нет', (await val('authenticated', F1, 'select public.friends_list() as v')).friends.length === 0);
+
+// Удаление аккаунта убирает все связи
+await as('authenticated', F3, 'select public.delete_account()');
+check('удаление аккаунта стирает заявки', one(await db.query('select count(*)::int as n from public.friendships where requester = $1 or addressee = $1', [F3])).n === 0);
+check('в рейтинге есть общий опыт для рамок', 'total' in (one(await as('anon', null, `select public.leaderboard('all') as v`)).v.rows[0] || { total: 0 }));
 
 const privDefiners = (await db.query(`
   select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace

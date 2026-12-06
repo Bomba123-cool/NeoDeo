@@ -4,29 +4,38 @@ import { Avatar } from './Avatar.jsx';
 import { NavLink, Link, useLocation, useMatches, useOutlet, useNavigate } from 'react-router';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
-  House, BookOpen, Repeat2, Puzzle, BookText, Music, Target, Trophy, Settings, Flame, Sparkles, CircleUser, ChevronDown, Check, Hourglass,
+  House, BookOpen, Repeat2, Puzzle, BookText, Music, Target, Trophy, Settings, Flame, Sparkles, CircleUser, ChevronDown, Check, Hourglass, Swords,
 } from 'lucide-react';
-import { useStore, currentStreak, dueIds, on, laterCount } from '../lib/store.js';
+import { useStore, currentStreak, dueIds, on, laterCount, getState } from '../lib/store.js';
+import { celebrate } from '../lib/celebrate.js';
+import { playerLevel } from '../lib/levels.js';
+import { rewardsWaiting, useEnsureQuests } from '../lib/quests.js';
+import { Celebration } from './Celebration.jsx';
 import { useAuth } from '../lib/auth.jsx';
-import { useToasts, toast, dismiss } from '../lib/toast.js';
+import { useToasts, dismiss } from '../lib/toast.js';
 import { configureSpeech } from '../lib/speech.js';
-import { ACHIEVEMENTS } from '../data/index.js';
 import { COURSES, COURSE, LANG } from '../data/course.js';
 import { switchLanguage } from '../lib/store.js';
 import { cx } from '../lib/utils.js';
+import { startPresence, stopPresence, useSocialCounts, socialTotal } from '../lib/social.js';
+import { NewBadge, markSeen } from './NewBadge.jsx';
+
+// Открыл раздел — метка «Новое» пропадает
+const SEEN_BY_PATH = { '/friends': 'friends', '/unfinished': 'unfinished', '/profile': 'levels' };
 
 const NAV = [
-  { to: '/', label: 'Главная', icon: House, end: true },
+  { to: '/', label: 'Главная', icon: House, end: true, badge: 'rewards' },
   { to: '/learn', label: 'Курс', icon: BookOpen },
   { to: '/review', label: 'Повторение', icon: Repeat2, badge: 'due' },
-  { to: '/unfinished', label: 'Незаконченное', icon: Hourglass, badge: 'later' },
+  { to: '/unfinished', label: 'Незаконченное', icon: Hourglass, badge: 'later', isNew: 'unfinished' },
   { to: '/grammar', label: 'Грамматика', icon: Puzzle },
   { to: '/texts', label: 'Тексты', icon: BookText },
   ...(COURSE.music ? [{ to: '/music', label: 'Музыка', icon: Music }] : []),
+  { to: '/friends', label: 'Вызов друзьям', short: 'Друзья', icon: Swords, badge: 'social', isNew: 'friends' },
   { to: '/challenge', label: 'Вызов дня', icon: Target },
   { to: '/leaders', label: 'Рейтинг', icon: Trophy },
 ];
-const TABS = [NAV[0], NAV[1], NAV[2], NAV.find((n) => n.to === '/leaders'), { to: '/profile', label: 'Профиль', icon: CircleUser }];
+const TABS = [NAV[0], NAV[1], NAV[2], NAV.find((n) => n.to === '/friends'), { to: '/profile', label: 'Профиль', icon: CircleUser }];
 
 // Переключатель изучаемого языка
 function LangSwitch({ compact }) {
@@ -115,7 +124,7 @@ function Toasts() {
   );
 }
 
-// Всплывающий «+N XP» и уведомления о достижениях
+// Всплывающий «+N XP», праздничные окна достижений и нового уровня
 function GlobalEvents() {
   const [floats, setFloats] = useState([]);
   useEffect(() => {
@@ -123,11 +132,11 @@ function GlobalEvents() {
       const id = Math.random();
       setFloats((f) => [...f, { id, n }]);
       setTimeout(() => setFloats((f) => f.filter((x) => x.id !== id)), 1300);
+      const xp = getState().xp;
+      const now = playerLevel(xp).level;
+      if (now > playerLevel(xp - n).level) celebrate({ type: 'level', id: now });
     });
-    const offAch = on('achievement', (id) => {
-      const a = ACHIEVEMENTS.find((x) => x.id === id);
-      if (a) toast(`Достижение: ${a.title}`, { kind: 'success', icon: a.icon, ms: 4200 });
-    });
+    const offAch = on('achievement', (id) => celebrate({ type: 'ach', id }));
     return () => { offXp(); offAch(); };
   }, []);
   return (
@@ -159,6 +168,7 @@ export function Root() {
       </AnimatePresence>
       <Toasts />
       <GlobalEvents />
+      <Celebration />
     </MotionConfig>
   );
 }
@@ -202,25 +212,40 @@ export function MainLayout() {
   const unfinished = useStore(laterCount);
   const { user, profile } = useAuth();
   const name = profile?.username || null;
+  const social = socialTotal(useSocialCounts());
+  const myXp = useStore((s) => s.xp);
+  const rewards = useStore(rewardsWaiting);
+  useEnsureQuests();
+  const { pathname } = useLocation();
+  useEffect(() => { const id = SEEN_BY_PATH[pathname]; if (id) markSeen(id); }, [pathname]);
+  // Пока человек вошёл в аккаунт, сообщаем серверу «я в сети»
+  useEffect(() => {
+    if (!user) return undefined;
+    startPresence();
+    return () => stopPresence();
+  }, [user]);
   return (
     <div className="app">
       <aside className="sidebar">
         <Logo />
         <LangSwitch />
         <nav className="side-nav" aria-label="Основное меню">
-          {NAV.map(({ to, label, icon: Icon, end, badge }) => (
+          {NAV.map(({ to, label, icon: Icon, end, badge, isNew }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('side-link', isActive && 'active')}>
               <Icon size={19} strokeWidth={2} />
               <span>{label}</span>
+              {isNew && <NewBadge id={isNew} />}
               {badge === 'due' && due > 0 && <span className="badge">{due > 99 ? '99+' : due}</span>}
               {badge === 'later' && unfinished > 0 && <span className="badge badge-soft">{unfinished}</span>}
+              {badge === 'social' && social > 0 && <span className="badge badge-hot">{social}</span>}
+              {badge === 'rewards' && rewards > 0 && <span className="badge badge-gift" title="Награды ждут на главной">🎁 {rewards}</span>}
             </NavLink>
           ))}
         </nav>
         <div className="side-foot">
           <Stats />
           <NavLink to="/profile" className={({ isActive }) => cx('side-user', isActive && 'active')}>
-            {user && name ? <Avatar name={name} avatar={profile?.avatar} /> : <span className="avatar avatar-guest"><CircleUser size={18} /></span>}
+            {user && name ? <Avatar name={name} avatar={profile?.avatar} xp={myXp} /> : <span className="avatar avatar-guest"><CircleUser size={18} /></span>}
             <span className="side-user-name">{user && name ? name : 'Гость'}<small>{user ? 'Профиль' : 'Войти или создать аккаунт'}</small></span>
           </NavLink>
           <NavLink to="/settings" className={({ isActive }) => cx('side-link', isActive && 'active')}>
@@ -241,13 +266,16 @@ export function MainLayout() {
       </main>
 
       <nav className="tabbar" aria-label="Нижнее меню">
-        {TABS.map(({ to, label, icon: Icon, end, badge }) => (
+        {TABS.map(({ to, label, short, icon: Icon, end, badge, isNew }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('tab', isActive && 'active')}>
             <span className="tab-icon">
               <Icon size={22} strokeWidth={2} />
               {badge === 'due' && due > 0 && <span className="badge badge-dot">{due > 99 ? '99+' : due}</span>}
+              {badge === 'social' && social > 0 && <span className="badge badge-dot badge-hot">{social}</span>}
+              {badge === 'rewards' && rewards > 0 && <span className="badge badge-dot badge-gift">{rewards}</span>}
+              {isNew && !(badge === 'social' && social > 0) && <NewBadge id={isNew} dot />}
             </span>
-            <span className="tab-label">{to === '/profile' && !user ? 'Войти' : label}</span>
+            <span className="tab-label">{to === '/profile' && !user ? 'Войти' : short || label}</span>
           </NavLink>
         ))}
       </nav>

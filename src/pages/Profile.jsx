@@ -7,7 +7,10 @@ import { useStore, knownCount, currentStreak } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { accountsEnabled } from '../lib/backend.js';
 import { ACHIEVEMENTS, GOALS, GRAMMAR, TEXTS } from '../data/index.js';
-import { PageHeader, LevelBadge } from '../components/ui.jsx';
+import { PageHeader, LevelBadge, Bar } from '../components/ui.jsx';
+import { FrameTile } from '../components/HomeExtras.jsx';
+import { NewBadge } from '../components/NewBadge.jsx';
+import { playerLevel, levelStart, FRAMES, TITLES } from '../lib/levels.js';
 import { Avatar } from '../components/Avatar.jsx';
 import { AvatarPicker } from '../components/AvatarPicker.jsx';
 import { addDays, today, cx, plural } from '../lib/utils.js';
@@ -28,6 +31,36 @@ function Heatmap({ daily, goal }) {
       </div>
       <div className="hm-legend muted small">Меньше <span className="hm l0" /><span className="hm l1" /><span className="hm l2" /><span className="hm l3" /><span className="hm l4" /> Больше</div>
     </div>
+  );
+}
+
+// Уровень профиля растёт с опытом и открывает звания и рамки для аватарки
+function LevelCard({ xp, name, avatar }) {
+  const lv = playerLevel(xp);
+  return (
+    <motion.section className="card level-big" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+      <div className="level-big-head">
+        <span className="lvl-badge lvl-badge-lg">{lv.level}</span>
+        <div className="grow">
+          <span className="eyebrow">Уровень профиля <NewBadge id="levels" /></span>
+          <h3>{lv.title}</h3>
+          <Bar value={lv.progress} />
+          <p className="muted small">{xp} XP · до {lv.level + 1}-го уровня ещё {lv.left} XP</p>
+        </div>
+      </div>
+      <h4 className="level-sub">Рамки для аватарки</h4>
+      <div className="frames">
+        {FRAMES.map((f) => (
+          <FrameTile key={f.id} frame={f} unlocked={lv.level >= f.level}
+            preview={<Avatar name={name || 'Вы'} avatar={name ? avatar : null} size={48} xp={levelStart(f.level)} />} />
+        ))}
+      </div>
+      <h4 className="level-sub">Звания</h4>
+      <div className="titles">
+        {TITLES.map(([l, t]) => <span key={l} className={cx('tag title-tag', lv.level >= l ? 'on' : 'off')}>{t} <small>{l} ур.</small></span>)}
+      </div>
+      <p className="muted small">Рамку видят друзья и все в рейтинге. Опыт дают упражнения, повторение, задания дня, сундуки и победы в дуэлях.</p>
+    </motion.section>
   );
 }
 
@@ -53,7 +86,7 @@ export default function Profile() {
       <motion.div className="card profile-head" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         {user && name ? (
           <button type="button" className="avatar-edit" onClick={() => setPicker(true)} aria-label="Сменить аватарку" title="Сменить аватарку">
-            <Avatar name={name} avatar={profile?.avatar} size={72} />
+            <Avatar name={name} avatar={profile?.avatar} size={72} xp={s.xp} />
             <span className="avatar-edit-badge"><Camera size={14} /></span>
           </button>
         ) : <span className="avatar avatar-guest avatar-xl">?</span>}
@@ -79,6 +112,8 @@ export default function Profile() {
         ) : null}
       </motion.div>
 
+      <LevelCard xp={s.xp} name={user && name ? name : null} avatar={profile?.avatar} />
+
       <div className="stat-grid">
         <div className="card stat-big"><Flame className="c-streak" /><b>{streak}</b><span>{plural(streak, 'день', 'дня', 'дней')} подряд</span></div>
         <div className="card stat-big"><Sparkles className="c-xp" /><b>{s.xp}</b><span>XP всего</span></div>
@@ -94,6 +129,8 @@ export default function Profile() {
         <div><b>{TEXTS.filter((t) => s.done[`text:${t.id}`]).length}/{TEXTS.length}</b><span className="muted small">текстов прочитано</span></div>
         <div><b>{s.stats.exercises}</b><span className="muted small">упражнений</span></div>
         <div><b>{s.stats.reviews}</b><span className="muted small">повторений</span></div>
+        <div><b>×{s.stats.maxCombo || 0}</b><span className="muted small">лучшее комбо</span></div>
+        <div><b>{s.stats.duelWins || 0}</b><span className="muted small">побед в дуэлях</span></div>
       </div>
 
       <h3 className="section-title">Достижения · {Object.keys(s.achievements).length} из {ACHIEVEMENTS.length}</h3>

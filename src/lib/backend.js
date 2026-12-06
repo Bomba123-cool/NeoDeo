@@ -31,6 +31,17 @@ export function avatarUrl(avatar) {
 export function humanError(e) {
   const msg = String(e?.message || e || '');
   const code = e?.code || '';
+  if (/user_not_found/.test(msg)) return 'Пользователь с таким именем не найден. Проверьте написание.';
+  if (/cannot_friend_self/.test(msg)) return 'Это ваш собственный ник 🙂';
+  if (/friend_limit/.test(msg)) return 'Достигнут предел: 200 друзей.';
+  if (/request_limit/.test(msg)) return 'Слишком много заявок ждут ответа. Подождите, пока на них ответят.';
+  if (/not_friends/.test(msg)) return 'Вызвать можно только друга.';
+  if (/duel_limit/.test(msg)) return 'Слишком много открытых дуэлей. Дождитесь ответа на прошлые.';
+  if (/duel_expired/.test(msg)) return 'Время на дуэль вышло (48 часов).';
+  if (/duel_closed/.test(msg)) return 'Эта дуэль уже завершена.';
+  if (/race_exists/.test(msg)) return 'С этим другом гонка на этой неделе уже есть.';
+  if (/race_limit/.test(msg)) return 'На этой неделе уже много гонок. Попробуйте в понедельник.';
+  if (/invalid_result/.test(msg)) return 'Не удалось сохранить результат.';
   if (/forbidden/i.test(msg)) return 'Нет прав на это действие. Войдите в админ-панель с кодом из приложения.';
   if (/cannot_target_self/.test(msg)) return 'Это действие нельзя применить к своему аккаунту.';
   if (/cannot_target_admin/.test(msg)) return 'Это действие нельзя применить к администратору.';
@@ -58,11 +69,11 @@ export function humanError(e) {
 
 /* ---------- Преобразование профиля ---------- */
 // Только разрешённые для чтения колонки (служебные поля закрыты правами в базе)
-const PROFILE_COLUMNS = 'id,username,created_at,level,goals,daily_goal,study_days,reminder_hour,email_reminders,timezone,settings,progress,xp,streak,last_day,plan,avatar';
+const PROFILE_COLUMNS = 'id,username,created_at,level,goals,daily_goal,study_days,reminder_hour,email_reminders,timezone,settings,progress,xp,streak,last_day,plan,avatar,show_online';
 const PROFILE_FIELDS = {
   username: 'username', level: 'level', goals: 'goals', dailyGoal: 'daily_goal', studyDays: 'study_days',
   reminderHour: 'reminder_hour', emailReminders: 'email_reminders', timezone: 'timezone', settings: 'settings', progress: 'progress',
-  avatar: 'avatar',
+  avatar: 'avatar', showOnline: 'show_online',
 };
 export function fromRow(r) {
   if (!r) return null;
@@ -71,6 +82,7 @@ export function fromRow(r) {
     studyDays: r.study_days || [], reminderHour: r.reminder_hour, emailReminders: r.email_reminders,
     timezone: r.timezone, settings: r.settings || {}, progress: r.progress || {}, xp: r.xp || 0,
     streak: r.streak || 0, lastDay: r.last_day, plan: r.plan || 'free', createdAt: r.created_at, avatar: r.avatar || null,
+    showOnline: r.show_online !== false,
   };
 }
 function toRow(patch) {
@@ -207,6 +219,23 @@ function supabaseBackend() {
     },
     async publicProfile(name) { return rpc('public_profile', { name }); },
 
+    /* ----- Друзья и вызовы ----- */
+    async touchPresence() { return rpc('touch_presence'); },
+    async friendsList() { return rpc('friends_list'); },
+    async friendSuggestions() { return rpc('friend_suggestions'); },
+    async friendRequest(name) { return rpc('friend_request', { name }); },
+    async friendRespond(id, accept) { return rpc('friend_respond', { other: id, accept }); },
+    async friendRemove(id) { return rpc('friend_remove', { other: id }); },
+    async duelsList() { return rpc('duels_list'); },
+    async duelCreate({ friend, lang, level, seed, score, ms }) {
+      return rpc('duel_create', { opponent: friend, p_lang: lang, p_level: level, p_seed: seed, p_score: score, p_ms: ms });
+    },
+    async duelPlay(id, score, ms) { return rpc('duel_play', { p_id: id, p_score: score, p_ms: ms }); },
+    async duelClose(id) { return rpc('duel_close', { p_id: id }); },
+    async racesList() { return rpc('races_list'); },
+    async raceCreate(friend) { return rpc('race_create', { rival: friend }); },
+    async raceRespond(id, accept) { return rpc('race_respond', { p_id: id, accept }); },
+
     /* ----- Админ-панель ----- */
     async adminStatus() { return rpc('admin_status'); },
     async mfaState() {
@@ -268,6 +297,39 @@ function mockBackend() {
   const delay = (v) => new Promise((r) => setTimeout(() => r(v), 250));
   const err = (message, extra = {}) => Object.assign(new Error(message), extra);
   const need = () => { const u = current(); if (!u) throw err('not authenticated'); return u; };
+  const now = () => new Date().toISOString();
+  const iso = (ms) => new Date(ms).toISOString();
+  const prof = (id) => db.users.find((x) => x.id === id)?.profile || { username: '—' };
+  const weekOf = () => { const d = new Date(); const day = (d.getDay() + 6) % 7; d.setDate(d.getDate() - day); return d.toISOString().slice(0, 10); };
+  const areFriends = (a, b) => db.social.friends.some((f) => f.status === 'accepted' && ((f.a === a && f.b === b) || (f.a === b && f.b === a)));
+  const winner = (d) => (d.status !== 'done' ? null : d.cs > d.os || (d.cs === d.os && d.cm < d.om) ? d.ch : d.os > d.cs || (d.cs === d.os && d.om < d.cm) ? d.op : null);
+  // Тестовые связи для нового пользователя: два друга (один в сети), входящая заявка и вызов на дуэль
+  function social(u) {
+    db.social ||= { friends: [], duels: [], races: [], seeded: [] };
+    const S = db.social;
+    if (S.seeded.includes(u.id) || !db.users.some((x) => x.id === 'seed-3')) return;
+    S.seeded.push(u.id);
+    const t = now();
+    S.friends.push({ a: 'seed-1', b: u.id, status: 'accepted', created: t, updated: t }, { a: u.id, b: 'seed-2', status: 'accepted', created: t, updated: t },
+      { a: 'seed-3', b: u.id, status: 'pending', created: t, updated: t });
+    prof('seed-1').last_seen = t;
+    prof('seed-2').last_seen = iso(Date.now() - 2 * 3600e3);
+    S.duels.push({ id: crypto.randomUUID(), ch: 'seed-1', op: u.id, lang: 'nl', level: 'A1', seed: 4242, cs: 7, cm: 61000, os: null, om: null, status: 'pending', created: Date.now(), expires: Date.now() + 40 * 3600e3, finished: null });
+    save();
+  }
+  // Тестовые друзья отвечают сами: принимают заявки и играют дуэли
+  function botsAct(u) {
+    const S = db.social; let changed = false;
+    for (const f of S.friends) if (f.bot && f.bot < Date.now() && f.status === 'pending') { f.status = 'accepted'; f.updated = now(); f.bot = 0; changed = true; }
+    for (const d of S.duels) {
+      if (d.bot && d.bot < Date.now() && d.status === 'pending' && d.ch === u.id) {
+        Object.assign(d, { os: Math.floor(Math.random() * 5) + 5, om: 30000 + Math.floor(Math.random() * 60000), status: 'done', finished: Date.now(), bot: 0 });
+        changed = true;
+      }
+    }
+    if (prof('seed-1').last_seen) prof('seed-1').last_seen = now();
+    if (changed) save();
+  }
 
   return {
     mode: 'mock',
@@ -328,7 +390,7 @@ function mockBackend() {
     async leaderboard(period) {
       const me = current();
       const rows = db.users
-        .map((u) => ({ id: u.id, username: u.profile.username, avatar: u.profile.avatar || null, level: u.profile.level, streak: u.profile.streak, xp: period === 'week' ? u.week || 0 : u.profile.xp }))
+        .map((u) => ({ id: u.id, username: u.profile.username, avatar: u.profile.avatar || null, level: u.profile.level, streak: u.profile.streak, total: u.profile.xp, xp: period === 'week' ? u.week || 0 : u.profile.xp }))
         .filter((r) => r.xp > 0)
         .sort((a, b) => b.xp - a.xp)
         .map((r, i) => ({ ...r, rank: i + 1, me: r.id === me?.id }));
@@ -385,7 +447,156 @@ function mockBackend() {
         username: p.username, avatar: p.avatar || null, level: p.level, xp: p.xp, streak: p.streak, joined: p.created_at.slice(0, 10),
         rank: p.xp > 0 ? db.users.filter((x) => x.profile.xp > p.xp).length + 1 : null,
         words: Object.keys(p.progress?.known || {}).length, achievements: Object.keys(p.progress?.achievements || {}),
+        ...(() => {
+          const me = current();
+          if (!me) return { relation: null, online: null, last_seen: null };
+          if (me.id === u.id) return { relation: 'self', online: null, last_seen: null };
+          const rel = (db.social?.friends || []).find((f) => (f.a === me.id && f.b === u.id) || (f.a === u.id && f.b === me.id));
+          const friends = rel?.status === 'accepted';
+          const seen = friends && p.show_online !== false ? p.last_seen || null : null;
+          return {
+            relation: friends ? 'friends' : rel?.a === me.id ? 'sent' : rel?.status === 'pending' ? 'incoming' : null,
+            online: friends ? !!seen && Date.now() - Date.parse(seen) < 180e3 : null, last_seen: seen,
+          };
+        })(),
       });
+    },
+
+    /* ----- Друзья и вызовы (у тестовых пользователей есть друзья, заявка и дуэль; боты отвечают сами) ----- */
+    async touchPresence() {
+      const u = need(); social(u); u.profile.last_seen = new Date().toISOString(); save();
+      const S = db.social;
+      return delay({
+        requests: S.friends.filter((f) => f.b === u.id && f.status === 'pending').length,
+        duels: S.duels.filter((d) => d.op === u.id && d.status === 'pending' && d.expires > Date.now()).length,
+        races: S.races.filter((r) => r.rival === u.id && r.status === 'pending' && r.week === weekOf()).length,
+      });
+    },
+    async friendsList() {
+      const u = need(); social(u); botsAct(u);
+      const S = db.social;
+      const mine = S.friends.filter((f) => f.a === u.id || f.b === u.id).map((f) => ({ ...f, other: f.a === u.id ? f.b : f.a, mine: f.a === u.id }));
+      const card = (f) => { const p = prof(f.other); return { id: f.other, username: p.username, avatar: p.avatar || null, level: p.level, xp: p.xp, at: f.created }; };
+      const friends = mine.filter((f) => f.status === 'accepted').map((f) => {
+        const p = prof(f.other);
+        const seen = p.show_online === false ? null : p.last_seen || null;
+        const pair = S.duels.filter((d) => d.status === 'done' && [d.ch, d.op].includes(u.id) && [d.ch, d.op].includes(f.other));
+        return {
+          ...card(f), streak: p.streak, since: f.updated, last_seen: seen, online: !!seen && Date.now() - Date.parse(seen) < 180e3,
+          week_xp: db.users.find((x) => x.id === f.other)?.week || 0,
+          wins: pair.filter((d) => winner(d) === u.id).length, losses: pair.filter((d) => winner(d) === f.other).length,
+        };
+      }).sort((a, b) => b.online - a.online || String(b.last_seen).localeCompare(String(a.last_seen)));
+      return delay({
+        friends,
+        incoming: mine.filter((f) => f.status === 'pending' && !f.mine).map(card),
+        outgoing: mine.filter((f) => f.mine && f.status !== 'accepted').map(card),
+      });
+    },
+    async friendSuggestions() {
+      const u = need(); social(u);
+      const taken = new Set(db.social.friends.filter((f) => f.a === u.id || f.b === u.id).flatMap((f) => [f.a, f.b]));
+      return delay(db.users.filter((x) => x.id !== u.id && !taken.has(x.id) && x.profile.xp > 0).slice(0, 8)
+        .map((x) => ({ id: x.id, username: x.profile.username, avatar: x.profile.avatar || null, level: x.profile.level, xp: x.profile.xp })));
+    },
+    async friendRequest(name) {
+      const u = need(); social(u);
+      const t = db.users.find((x) => x.profile.username.toLowerCase() === String(name).trim().toLowerCase());
+      if (!t) throw err('user_not_found');
+      if (t.id === u.id) throw err('cannot_friend_self');
+      const S = db.social;
+      const rel = S.friends.find((f) => (f.a === u.id && f.b === t.id) || (f.a === t.id && f.b === u.id));
+      if (rel?.status === 'accepted') return delay({ status: 'friends' });
+      if (rel && rel.a === t.id) { rel.status = 'accepted'; rel.updated = now(); save(); return delay({ status: 'friends' }); }
+      if (!rel) S.friends.push({ a: u.id, b: t.id, status: 'pending', created: now(), updated: now(), bot: t.id.startsWith('seed-') ? Date.now() + 8000 : 0 });
+      save();
+      return delay({ status: 'sent' });
+    },
+    async friendRespond(id, accept) {
+      const u = need();
+      const rel = db.social.friends.find((f) => f.a === id && f.b === u.id && f.status === 'pending');
+      if (!rel) throw err('not_found');
+      rel.status = accept ? 'accepted' : 'declined'; rel.updated = now(); save();
+      return delay({ status: accept ? 'friends' : 'declined' });
+    },
+    async friendRemove(id) {
+      const u = need(); const S = db.social;
+      S.friends = S.friends.filter((f) => !((f.a === u.id && f.b === id) || (f.a === id && f.b === u.id && f.status === 'accepted')));
+      S.duels.forEach((d) => { if (d.status === 'pending' && [d.ch, d.op].includes(u.id) && [d.ch, d.op].includes(id)) d.status = 'cancelled'; });
+      S.races = S.races.filter((r) => !(r.status === 'pending' && [r.creator, r.rival].includes(u.id) && [r.creator, r.rival].includes(id)));
+      save(); return delay();
+    },
+    async duelsList() {
+      const u = need(); social(u); botsAct(u);
+      const rows = db.social.duels.filter((d) => d.ch === u.id || d.op === u.id).map((d) => {
+        const other = d.ch === u.id ? d.op : d.ch; const p = prof(other);
+        const state = d.status === 'pending' && d.expires <= Date.now() ? 'expired' : d.status;
+        return { d, other, p, state, isCh: d.ch === u.id };
+      });
+      const base = (r) => ({ id: r.d.id, username: r.p.username, avatar: r.p.avatar || null, friend: r.other, lang: r.d.lang, level: r.d.level });
+      return delay({
+        incoming: rows.filter((r) => r.state === 'pending' && !r.isCh).map((r) => ({ ...base(r), seed: r.d.seed, created_at: iso(r.d.created), expires_at: iso(r.d.expires) })),
+        outgoing: rows.filter((r) => r.state === 'pending' && r.isCh).map((r) => ({ ...base(r), my_score: r.d.cs, my_ms: r.d.cm, created_at: iso(r.d.created), expires_at: iso(r.d.expires) })),
+        history: rows.filter((r) => r.state !== 'pending').sort((a, b) => (b.d.finished || b.d.expires) - (a.d.finished || a.d.expires)).slice(0, 30).map((r) => ({
+          ...base(r), state: r.state, challenger: r.isCh,
+          my_score: r.isCh ? r.d.cs : r.d.os, my_ms: r.isCh ? r.d.cm : r.d.om,
+          their_score: r.state === 'done' ? (r.isCh ? r.d.os : r.d.cs) : null, their_ms: r.state === 'done' ? (r.isCh ? r.d.om : r.d.cm) : null,
+          result: r.state !== 'done' ? null : winner(r.d) === u.id ? 'win' : winner(r.d) ? 'loss' : 'draw',
+          at: iso(r.d.finished || r.d.expires),
+        })),
+      });
+    },
+    async duelCreate({ friend, lang, level, seed, score, ms }) {
+      const u = need();
+      if (!areFriends(u.id, friend)) throw err('not_friends');
+      const open = db.social.duels.filter((d) => d.ch === u.id && d.op === friend && d.status === 'pending' && d.expires > Date.now());
+      if (open.length >= 3) throw err('duel_limit');
+      const d = { id: crypto.randomUUID(), ch: u.id, op: friend, lang, level, seed, cs: score, cm: ms, os: null, om: null, status: 'pending', created: Date.now(), expires: Date.now() + 48 * 3600e3, finished: null, bot: friend.startsWith('seed-') ? Date.now() + 15000 : 0 };
+      db.social.duels.push(d); save();
+      return delay(d.id);
+    },
+    async duelPlay(id, score, ms) {
+      const u = need();
+      const d = db.social.duels.find((x) => x.id === id && x.op === u.id);
+      if (!d) throw err('not_found');
+      if (d.status !== 'pending') throw err('duel_closed');
+      if (d.expires <= Date.now()) throw err('duel_expired');
+      Object.assign(d, { os: score, om: ms, status: 'done', finished: Date.now() }); save();
+      const w = winner(d);
+      return delay({ their_score: d.cs, their_ms: d.cm, my_score: score, my_ms: ms, result: w === u.id ? 'win' : w ? 'loss' : 'draw' });
+    },
+    async duelClose(id) {
+      const u = need();
+      const d = db.social.duels.find((x) => x.id === id && x.status === 'pending' && [x.ch, x.op].includes(u.id));
+      if (!d) throw err('not_found');
+      d.status = d.op === u.id ? 'declined' : 'cancelled'; d.finished = Date.now(); save();
+      return delay();
+    },
+    async racesList() {
+      const u = need(); social(u); botsAct(u);
+      const wk = weekOf();
+      const xpOf = (id) => (id === u.id ? Object.entries(db.xp).filter(([k]) => k.startsWith(`${u.id}:`) && k.slice(-10) >= wk).reduce((n, [, v]) => n + v, 0) : db.users.find((x) => x.id === id)?.week || 0);
+      const rows = db.social.races.filter((r) => [r.creator, r.rival].includes(u.id) && r.status !== 'declined').map((r) => {
+        const other = r.creator === u.id ? r.rival : r.creator; const p = prof(other);
+        return { id: r.id, username: p.username, avatar: p.avatar || null, friend: other, status: r.status, creator: r.creator === u.id, week: r.week, my_xp: xpOf(u.id), their_xp: xpOf(other) };
+      });
+      return delay({ week: wk, current: rows.filter((r) => r.week === wk), past: rows.filter((r) => r.week < wk).map((r) => ({ ...r, result: r.my_xp > r.their_xp ? 'win' : r.my_xp < r.their_xp ? 'loss' : 'draw' })) });
+    },
+    async raceCreate(friend) {
+      const u = need();
+      if (!areFriends(u.id, friend)) throw err('not_friends');
+      const wk = weekOf();
+      if (db.social.races.some((r) => r.week === wk && [r.creator, r.rival].includes(u.id) && [r.creator, r.rival].includes(friend))) throw err('race_exists');
+      const r = { id: crypto.randomUUID(), creator: u.id, rival: friend, week: wk, status: friend.startsWith('seed-') ? 'active' : 'pending', created: Date.now() };
+      db.social.races.push(r); save();
+      return delay(r.id);
+    },
+    async raceRespond(id, accept) {
+      const u = need();
+      const r = db.social.races.find((x) => x.id === id && x.rival === u.id && x.status === 'pending');
+      if (!r) throw err('not_found');
+      r.status = accept ? 'active' : 'declined'; save();
+      return delay();
     },
 
     /* ----- Админ-панель (для проверки: админ — аккаунт с почтой admin@…, код 2FA 123456) ----- */
@@ -477,6 +688,8 @@ function offBackend() {
     grantXp: off, leaderboard: off, submitChallenge: off, challengeBoard: off, deleteAccount: off, unsubscribe: off,
     uploadAvatar: off, setAvatar: off, publicProfile: off, adminStatus: async () => ({ admin: false, aal: 'aal1' }), mfaState: off,
     mfaEnroll: off, mfaVerify: off, adminStats: off, adminUsers: off, adminLog: off, adminBan: off, adminClearAvatar: off, adminDelete: off,
+    touchPresence: async () => null, friendsList: off, friendSuggestions: off, friendRequest: off, friendRespond: off, friendRemove: off,
+    duelsList: off, duelCreate: off, duelPlay: off, duelClose: off, racesList: off, raceCreate: off, raceRespond: off,
   };
 }
 

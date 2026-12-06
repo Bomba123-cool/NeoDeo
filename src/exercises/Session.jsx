@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X, Check, XCircle, Timer, Sparkles, RotateCcw, ArrowRight, Flame, MicOff, Hourglass } from 'lucide-react';
 import { Item } from './items.jsx';
 import { Bar, Confetti, Ring, Nl } from '../components/ui.jsx';
-import { addXP, answerWord, finishExercise, recordAnswer, currentStreak, useStore, todayXP, getLater, saveLater, dropLater } from '../lib/store.js';
+import { addXP, answerWord, reviewWord, recordCombo, finishExercise, recordAnswer, currentStreak, useStore, todayXP, getLater, saveLater, dropLater } from '../lib/store.js';
+import { useBusy } from '../lib/celebrate.js';
 import { sfx } from '../lib/sounds.js';
 import { stopSpeaking } from '../lib/speech.js';
 import { LANG } from '../data/course.js';
@@ -15,6 +16,8 @@ export function Session({
   title, back, make, srs = false, storeKey, xpPer = 10, retryMistakes = true, timer = false,
   onFinish, resultExtra, doneTo, doneLabel = 'Готово', emptyText = 'Здесь пока нет заданий.',
   later = true, // можно ли отложить упражнение в «Незаконченное» (вызов дня — нельзя)
+  canRetry = true, // кнопка «Ещё раз» на итогах (в дуэли результат отправляется один раз)
+  countReviews = false, // ответы считаются повторениями слов (для статистики и заданий дня)
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -27,7 +30,11 @@ export function Session({
     return saved?.items?.length ? saved.items : make();
   });
   const [idx, setIdx] = useState(0);
-  const [phase, setPhase] = useState('answer'); // answer | feedback | done
+  const [phase, setPhaseState] = useState('answer'); // answer | feedback | done
+  // Фаза в ref меняется сразу: двойной клик по «Дальше» или по ответу, пока панель
+  // уезжает (у неё ещё старый обработчик), не должен пропускать задание
+  const phaseRef = useRef('answer');
+  const setPhase = (p) => { phaseRef.current = p; setPhaseState(p); };
   const [fb, setFb] = useState(null);
   const [round, setRound] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -39,6 +46,12 @@ export function Session({
   const postponed = useRef([]); // задания на произношение, отложенные кнопкой «Не могу говорить»
   const [shelved, setShelved] = useState(false);
   const shelvedRef = useRef(false);
+  // Комбо: правильные ответы подряд. Каждые 5 подряд — бонусный опыт
+  const [combo, setCombo] = useState(0);
+  const bestCombo = useRef(0);
+  const comboXp = useRef(0);
+  // Пока идёт упражнение, праздничные окна (достижения, уровень) ждут итогов
+  useBusy(phase !== 'done' && !shelved);
 
   // Состояние для сохранения при уходе со страницы (крестик, «назад», меню)
   const live = useRef({});
@@ -65,7 +78,7 @@ export function Session({
   const item = queue[idx];
 
   const answer = useCallback((ok, info = {}) => {
-    if (phase !== 'answer' || !item) return;
+    if (phaseRef.current !== 'answer' || !item) return;
     const key = item.uid;
     const isFirst = !firstTry.current.has(key);
     if (isFirst) {
@@ -73,15 +86,31 @@ export function Session({
       recordAnswer(ok);
       if (!ok) mistakes.current.push({ item, correct: info.correct });
     }
-    if (srs && item.wordId) answerWord(item.wordId, info.grade || (ok ? 'good' : 'again'));
-    (ok ? sfx.ok : sfx.bad)();
-    setFb({ ok, correct: info.correct, note: info.note, showCorrect: !!info.showCorrect, yours: info.yours });
+    if (srs && item.wordId) (countReviews && isFirst ? reviewWord : answerWord)(item.wordId, info.grade || (ok ? 'good' : 'again'));
+    let comboHit = null;
+    if (ok) {
+      const c = combo + 1;
+      setCombo(c);
+      bestCombo.current = Math.max(bestCombo.current, c);
+      if (c >= 3) recordCombo(c);
+      if (c % 5 === 0) {
+        const bonus = c === 5 ? 5 : 10;
+        comboXp.current += bonus;
+        addXP(bonus);
+        comboHit = { n: c, xp: bonus };
+      }
+      if (c >= 3) sfx.combo(c); else sfx.ok();
+    } else {
+      setCombo(0);
+      sfx.bad();
+    }
+    setFb({ ok, correct: info.correct, note: info.note, showCorrect: !!info.showCorrect, yours: info.yours, combo: comboHit });
     setPhase('feedback');
     // Ошибку повторим в конце упражнения
     if (!ok && retryMistakes && isFirst && item.kind !== 'match' && item.kind !== 'speak') {
       setQueue((q) => [...q, { ...item, uid: `${item.uid}:r`, retry: true }]);
     }
-  }, [phase, item, srs, retryMistakes]);
+  }, [phase, item, srs, retryMistakes, combo, countReviews]);
 
   const finish = useCallback(() => {
     const total = baseCount.current;
@@ -89,7 +118,7 @@ export function Session({
     const pct = total ? Math.round((correct / total) * 100) : 0;
     const xp = correct * xpPer + (total ? 10 : 0) + (pct === 100 ? 10 : 0);
     const ms = performance.now() - started.current;
-    result.current = { correct, total, pct, xp, ms };
+    result.current = { correct, total, pct, xp, ms, bestCombo: bestCombo.current, comboXp: comboXp.current };
     if (xp > 0) addXP(xp);
     finishExercise(storeKey, pct);
     if (later) {
@@ -122,7 +151,7 @@ export function Session({
   }, [phase, queue, idx, finish, laterKey, path, title]);
 
   const next = useCallback(() => {
-    if (phase !== 'feedback') return;
+    if (phaseRef.current !== 'feedback') return;
     stopSpeaking();
     setFb(null);
     if (idx + 1 >= queue.length) finish();
@@ -146,6 +175,9 @@ export function Session({
     started.current = performance.now();
     baseCount.current = q.length;
     postponed.current = [];
+    bestCombo.current = 0;
+    comboXp.current = 0;
+    setCombo(0);
     setQueue(q); setIdx(0); setPhase('answer'); setFb(null); setElapsed(0); setRound((r) => r + 1);
   };
 
@@ -180,7 +212,7 @@ export function Session({
   if (phase === 'done') {
     return (
       <Result
-        title={title} r={result.current} mistakes={mistakes.current} onRetry={restart}
+        title={title} r={result.current} mistakes={mistakes.current} onRetry={canRetry ? restart : null}
         doneTo={doneTo || back || '/'} doneLabel={doneLabel} extra={resultExtra?.(result.current)}
       />
     );
@@ -190,7 +222,21 @@ export function Session({
   return (
     <div className="session">
       <SessionTop title={title} onClose={close} value={progress}
-        right={timer ? <span className="chip"><Timer size={14} />{fmtTime(elapsed)}</span> : <span className="counter">{Math.min(idx + 1, queue.length)} / {queue.length}</span>} />
+        right={(
+          <>
+            <AnimatePresence>
+              {combo >= 3 && (
+                <motion.span key="combo" className="combo-chip" title="Правильных ответов подряд"
+                  initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }}>
+                  <motion.span key={combo} className="combo-n" initial={{ scale: 1.7 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 14 }}>
+                    <Flame size={14} />×{combo}
+                  </motion.span>
+                </motion.span>
+              )}
+            </AnimatePresence>
+            {timer ? <span className="chip"><Timer size={14} />{fmtTime(elapsed)}</span> : <span className="counter">{Math.min(idx + 1, queue.length)} / {queue.length}</span>}
+          </>
+        )} />
       <div className="session-body">
         <AnimatePresence mode="wait">
           <motion.div
@@ -200,13 +246,15 @@ export function Session({
             animate={{ opacity: 1, x: 0, transition: { duration: 0.26, ease: [0.2, 0.7, 0.2, 1] } }}
             exit={{ opacity: 0, x: -24, transition: { duration: 0.16 } }}
           >
-            {item.title && <div className="item-title">{item.retry && <span className="retry-tag">Повтор ошибки</span>}{item.title}</div>}
-            <Item item={item} onAnswer={answer} locked={phase !== 'answer'} />
-            {item.kind === 'speak' && later && phase === 'answer' && (
-              <button type="button" className="btn btn-ghost cant-speak" onClick={cantSpeak}>
-                <MicOff size={16} /> Не могу говорить сейчас
-              </button>
-            )}
+            <div className={cx('item-anim', phase === 'feedback' && fb && (fb.ok ? 'is-ok' : 'is-bad'))}>
+              {item.title && <div className="item-title">{item.retry && <span className="retry-tag">Повтор ошибки</span>}{item.title}</div>}
+              <Item item={item} onAnswer={answer} locked={phase !== 'answer'} />
+              {item.kind === 'speak' && later && phase === 'answer' && (
+                <button type="button" className="btn btn-ghost cant-speak" onClick={cantSpeak}>
+                  <MicOff size={16} /> Не могу говорить сейчас
+                </button>
+              )}
+            </div>
           </motion.div>
         </AnimatePresence>
       </div>
@@ -232,6 +280,7 @@ export function Session({
                   );
                 })() : fb.correct && (!fb.ok || fb.showCorrect) && <span>Правильно: <Nl text={fb.correct} /></span>}
                 {fb.note && <span className="fb-note">{fb.note}</span>}
+                {fb.combo && <span className="fb-combo"><Flame size={14} /> Комбо ×{fb.combo.n}! +{fb.combo.xp} XP</span>}
               </div>
               <button type="button" className={cx('btn', fb.ok ? 'btn-ok' : 'btn-bad')} onClick={next} autoFocus>
                 Дальше <ArrowRight size={18} />
@@ -305,6 +354,9 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
           <div><Timer size={18} /><b>{fmtTime(r.ms)}</b><span>время</span></div>
           <div><Flame size={18} /><b>{streak}</b><span>{plural(streak, 'день', 'дня', 'дней')} подряд</span></div>
         </div>
+        {r.bestCombo >= 3 && (
+          <p className="combo-line"><Flame size={15} /> Лучшее комбо ×{r.bestCombo}{r.comboXp ? ` · +${r.comboXp} XP бонус` : ''}</p>
+        )}
         <div className="goal-line">
           <span>Цель дня</span>
           <Bar value={today / goal} tone={today >= goal ? 'ok' : undefined} />
@@ -325,7 +377,7 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
           </details>
         )}
         <div className="row gap-s wrap center">
-          <button type="button" className="btn btn-secondary" onClick={onRetry}><RotateCcw size={16} /> Ещё раз</button>
+          {onRetry && <button type="button" className="btn btn-secondary" onClick={onRetry}><RotateCcw size={16} /> Ещё раз</button>}
           <Link to={doneTo} className="btn btn-primary">{doneLabel} <ArrowRight size={16} /></Link>
         </div>
       </motion.div>

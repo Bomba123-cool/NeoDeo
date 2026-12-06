@@ -83,6 +83,7 @@ export function ReviewSession() {
         return reviewItems(ids);
       }}
       srs
+      countReviews
       emptyText="На сегодня всё повторено!"
       xpPer={8}
       onFinish={() => {}}
@@ -94,5 +95,5 @@ export function ReviewSession() {
 }
 
 export function ReviewPractice() {
-  return <Session title="Свободная тренировка" back="/review" make={() => practiceKnownItems(10)} srs xpPer={6} doneTo="/review" />;
+  return <Session title="Свободная тренировка" back="/review" make={() => practiceKnownItems(10)} srs countReviews xpPer={6} doneTo="/review" />;
 }
