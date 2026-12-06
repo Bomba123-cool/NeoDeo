@@ -1,7 +1,7 @@
 // Главная: цель дня, серия, что учить дальше
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
-import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Trophy, Sparkles, GraduationCap } from 'lucide-react';
+import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Music, Trophy, Sparkles, GraduationCap } from 'lucide-react';
 import { useStore, todayXP, currentStreak, dueIds, knownCount } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { Ring, Bar, LevelBadge } from '../components/ui.jsx';
@@ -140,6 +140,11 @@ export default function Home() {
           <span className="tile-icon t-green"><BookText size={22} /></span>
           <b>Тексты и диалоги</b>
           <span className="muted small">Чтение с озвучкой и вопросами</span>
+        </Link>
+        <Link to="/music" className="tile">
+          <span className="tile-icon t-pink"><Music size={22} /></span>
+          <b>Музыка</b>
+          <span className="muted small">Хиты на нидерландском: слушаем и разбираем слова</span>
         </Link>
       </motion.div>
 

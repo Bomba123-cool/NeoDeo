@@ -168,3 +168,27 @@ export function challengeItems(day, rnd) {
 }
 
 export { wordsOf };
+
+/* ---------- Музыка: упражнение по песне ---------- */
+export function songItems(song, songs) {
+  const words = song.words.map(([nl, ru], i) => ({ id: `song:${song.id}:${i}`, nl, ru }));
+  const others = (w, field) => sample(words.filter((x) => x.id !== w.id), 3).map((x) => x[field]);
+  const kinds = [
+    (w) => ({ uid: uid(w.id), kind: 'choice', title: 'Выберите перевод', prompt: { text: w.nl, lang: 'nl', speak: w.nl }, options: shuffle([w.ru, ...others(w, 'ru')]), answer: w.ru, optLang: 'ru' }),
+    (w) => ({ uid: uid(w.id), kind: 'choice', title: 'Как это звучало в песне?', prompt: { text: w.ru, lang: 'ru' }, options: shuffle([w.nl, ...others(w, 'nl')]), answer: w.nl, optLang: 'nl' }),
+    (w) => ({ uid: uid(w.id), kind: 'choice', title: 'Что вы услышали?', prompt: { audio: true, speak: w.nl }, options: shuffle([w.ru, ...others(w, 'ru')]), answer: w.ru, optLang: 'ru' }),
+    (w) => ({
+      uid: uid(w.id), kind: 'type', title: 'Напишите слово из песни',
+      prompt: { text: w.ru, lang: 'ru', sub: /^(de|het) /.test(w.nl) ? 'Вместе с артиклем de или het' : null },
+      answers: [w.nl],
+    }),
+  ];
+  const items = pickFresh(`song:${song.id}`, words, 7).map((w, i) => kinds[i % kinds.length](w));
+  items.splice(3, 0, matchItem(sample(words, 5)));
+  const themes = sample(songs.filter((s) => s.id !== song.id), 3).map((s) => s.theme);
+  items.unshift({
+    uid: uid(`${song.id}:theme`), kind: 'choice', title: 'О чём эта песня?',
+    prompt: { text: song.title, lang: 'ru', sub: song.artist }, options: shuffle([song.theme, ...themes]), answer: song.theme, optLang: 'ru',
+  });
+  return items;
+}

@@ -443,6 +443,7 @@ b { font-weight: 650; }
 .t-orange { background: color-mix(in oklab, #ff6a1a 14%, transparent); color: #f0610f; }
 .t-violet { background: color-mix(in oklab, #7c5cff 14%, transparent); color: #7c5cff; }
 .t-green { background: color-mix(in oklab, #14a35a 14%, transparent); color: #14a35a; }
+.t-pink { background: color-mix(in oklab, #e0337a 14%, transparent); color: #d62d72; }
 
 .topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
 .topic-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
@@ -887,3 +888,23 @@ td[lang='nl'] { font-weight: 600; }
 .admin-danger p { margin: 0; }
 .section-title svg { vertical-align: -3px; }
 @media (max-width: 600px) { .admin-meta { margin-left: 50px; } }
+
+/* ---------- Музыка ---------- */
+.song-card .tag { display: inline-flex; align-items: center; gap: 6px; }
+.music-note { margin-top: 18px; }
+.song-step { margin-bottom: 14px; }
+.song-step.locked { opacity: 0.55; }
+.song-step-title { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 1.05rem; }
+.song-step-title .step-num { width: 28px; height: 28px; background: var(--accent-softer); color: var(--accent); }
+.song-step.locked .song-step-title { margin: 0; }
+.song-step.locked .step-num { background: var(--bg-2); color: var(--muted); }
+.video { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r); overflow: hidden; background: #000; margin: 10px 0 12px; }
+.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.song-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.song-about { line-height: 1.6; margin: 0 0 14px; }
+.song-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 10px; }
+.song-word { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); transition: border-color 0.15s; }
+.song-word.open { border-color: var(--accent); }
+.song-word-main { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; background: none; border: 0; padding: 2px 0; color: inherit; font: inherit; cursor: pointer; }
+.song-word-main .muted { font-size: 0.9rem; }
+.song-word-note { grid-column: 1 / -1; margin: 4px 0 2px; font-size: 0.9rem; line-height: 1.5; color: var(--text-2, var(--muted)); overflow: hidden; }

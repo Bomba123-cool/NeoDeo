@@ -4,7 +4,7 @@ import { Avatar } from './Avatar.jsx';
 import { NavLink, Link, useLocation, useMatches, useOutlet, useNavigate } from 'react-router';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
-  House, BookOpen, Repeat2, Puzzle, BookText, Target, Trophy, Settings, Flame, Sparkles, CircleUser,
+  House, BookOpen, Repeat2, Puzzle, BookText, Music, Target, Trophy, Settings, Flame, Sparkles, CircleUser,
 } from 'lucide-react';
 import { useStore, currentStreak, dueIds, on } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -19,10 +19,11 @@ const NAV = [
   { to: '/review', label: 'Повторение', icon: Repeat2, badge: 'due' },
   { to: '/grammar', label: 'Грамматика', icon: Puzzle },
   { to: '/texts', label: 'Тексты', icon: BookText },
+  { to: '/music', label: 'Музыка', icon: Music },
   { to: '/challenge', label: 'Вызов дня', icon: Target },
   { to: '/leaders', label: 'Рейтинг', icon: Trophy },
 ];
-const TABS = [NAV[0], NAV[1], NAV[2], NAV[6], { to: '/profile', label: 'Профиль', icon: CircleUser }];
+const TABS = [NAV[0], NAV[1], NAV[2], NAV[7], { to: '/profile', label: 'Профиль', icon: CircleUser }];
 
 const PAGE = {
   initial: { opacity: 0, y: 10 },

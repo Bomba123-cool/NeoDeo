@@ -16,6 +16,8 @@ function csp(env) {
     "font-src 'self'",
     `connect-src ${connect}`,
     "media-src 'self' blob:",
+    // Встроенные видео песен в разделе «Музыка»
+    "frame-src https://www.youtube-nocookie.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

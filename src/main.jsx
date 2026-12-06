@@ -12,6 +12,7 @@ import Topic, { TopicPractice } from './pages/Topic.jsx';
 import Practice from './pages/Practice.jsx';
 import { GrammarList, GrammarLesson, GrammarPractice } from './pages/Grammar.jsx';
 import { TextList, TextReader, TextQuiz } from './pages/Texts.jsx';
+import { MusicList, SongPage, SongPractice } from './pages/Music.jsx';
 import Review, { ReviewSession, ReviewPractice } from './pages/Review.jsx';
 import Placement from './pages/Placement.jsx';
 import Challenge, { ChallengePlay } from './pages/Challenge.jsx';
@@ -62,6 +63,8 @@ const router = createHashRouter([
           { path: 'grammar/:id', element: <GrammarLesson /> },
           { path: 'texts', element: <TextList /> },
           { path: 'texts/:id', element: <TextReader /> },
+          { path: 'music', element: <MusicList /> },
+          { path: 'music/:id', element: <SongPage /> },
           { path: 'review', element: <Review /> },
           { path: 'challenge', element: <Challenge /> },
           { path: 'leaders', element: <Leaders /> },
@@ -80,6 +83,7 @@ const router = createHashRouter([
           { path: 'practice/:level/:mode', element: <Practice /> },
           { path: 'grammar/:id/practice', element: <GrammarPractice /> },
           { path: 'texts/:id/quiz', element: <TextQuiz /> },
+          { path: 'music/:id/practice', element: <SongPractice /> },
           { path: 'review/session', element: <ReviewSession /> },
           { path: 'review/practice', element: <ReviewPractice /> },
           { path: 'test', element: <Placement /> },
