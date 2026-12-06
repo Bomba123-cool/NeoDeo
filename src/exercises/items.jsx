@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Mic, Square, Play, Volume2, RotateCcw, Check } from 'lucide-react';
 import { Nl, SpeakButton } from '../components/ui.jsx';
 import { speak, stopSpeaking, canSpeak, canRecognize, canRecord, recognize, bestMatch, compareSpeech, SR_ERRORS, startRecording } from '../lib/speech.js';
-import { checkTyped, normalize, shuffle, cx } from '../lib/utils.js';
+import { checkTyped, normalize, shuffle, cx, lev } from '../lib/utils.js';
 import { getState, bumpStat } from '../lib/store.js';
 import { LANG, COURSE } from '../data/course.js';
 
@@ -124,8 +124,15 @@ export function TypeItem({ item, onAnswer, locked }) {
     // Для целых предложений прощаем мелкие расхождения в одном-двух словах
     if (r === 'wrong' && item.loose && Math.max(...item.answers.map((a) => compareSpeech(a, val).pct)) >= 85) r = 'typo';
     setRes(r);
-    const note = r === 'typo' ? 'Почти! Проверьте написание.' : r === 'article' ? 'Верно, но не забывайте артикль!' : null;
-    onAnswer(r !== 'wrong', { correct: item.answers[0], grade: r === 'exact' ? 'good' : r === 'wrong' ? 'again' : 'hard', note });
+    const note = r === 'typo' ? 'Почти правильно — проверьте написание.' : r === 'article' ? 'Верно, но не забывайте артикль!' : null;
+    // Показываем тот вариант ответа, который ближе всего к написанному
+    const got = normalize(val);
+    const correct = r === 'wrong' || r === 'exact' ? item.answers[0]
+      : item.answers.reduce((best, a) => (lev(normalize(a), got) < lev(normalize(best), got) ? a : best), item.answers[0]);
+    onAnswer(r !== 'wrong', {
+      correct, grade: r === 'exact' ? 'good' : r === 'wrong' ? 'again' : 'hard', note,
+      showCorrect: r === 'typo' || r === 'article', yours: r === 'typo' ? val.trim() : null,
+    });
   };
   const insert = (ch) => {
     const el = input.current;
@@ -140,7 +147,7 @@ export function TypeItem({ item, onAnswer, locked }) {
       <form className="type-box" onSubmit={(e) => { e.preventDefault(); check(); }}>
         <input
           ref={input}
-          className={cx('type-input', res && (res === 'wrong' ? 'bad' : 'ok'))}
+          className={cx('type-input', res && (res === 'wrong' ? 'bad' : res === 'exact' ? 'ok' : 'almost'))}
           value={val}
           onChange={(e) => setVal(e.target.value)}
           disabled={!!res || locked}

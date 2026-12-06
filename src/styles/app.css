@@ -615,6 +615,8 @@ td[lang='nl'] { font-weight: 600; }
 .type-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 .type-input.ok { border-color: var(--ok); background: var(--ok-soft); }
 .type-input.bad { border-color: var(--bad); background: var(--bad-soft); }
+.type-input.almost { border-color: #e8a10c; background: color-mix(in oklab, #e8a10c 12%, transparent); }
+.diff-bad { background: color-mix(in oklab, var(--bad) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; text-decoration: underline wavy var(--bad); text-underline-offset: 3px; }
 .special-keys { display: flex; gap: 6px; flex-wrap: wrap; }
 .key { min-width: 38px; height: 36px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; font-weight: 600; }
 .key:hover:not(:disabled) { border-color: var(--accent); }

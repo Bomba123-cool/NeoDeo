@@ -8,6 +8,7 @@ import { Bar, Confetti, Ring, Nl } from '../components/ui.jsx';
 import { addXP, answerWord, finishExercise, recordAnswer, currentStreak, useStore, todayXP, getLater, saveLater, dropLater } from '../lib/store.js';
 import { sfx } from '../lib/sounds.js';
 import { stopSpeaking } from '../lib/speech.js';
+import { LANG } from '../data/course.js';
 import { fmtTime, cx, plural } from '../lib/utils.js';
 
 export function Session({
@@ -74,7 +75,7 @@ export function Session({
     }
     if (srs && item.wordId) answerWord(item.wordId, info.grade || (ok ? 'good' : 'again'));
     (ok ? sfx.ok : sfx.bad)();
-    setFb({ ok, correct: info.correct, note: info.note });
+    setFb({ ok, correct: info.correct, note: info.note, showCorrect: !!info.showCorrect, yours: info.yours });
     setPhase('feedback');
     // Ошибку повторим в конце упражнения
     if (!ok && retryMistakes && isFirst && item.kind !== 'match' && item.kind !== 'speak') {
@@ -220,8 +221,16 @@ export function Session({
             <div className="feedback-inner">
               <div className="fb-icon">{fb.ok ? <Check size={22} /> : <XCircle size={22} />}</div>
               <div className="fb-text">
-                <b>{fb.ok ? pickPraise() : 'Не совсем'}</b>
-                {!fb.ok && fb.correct && <span>Правильно: <Nl text={fb.correct} /></span>}
+                <b>{fb.ok ? (fb.showCorrect ? 'Почти правильно' : pickPraise()) : 'Не совсем'}</b>
+                {fb.correct && fb.yours ? (() => {
+                  const d = lcsMarks(fb.yours, fb.correct);
+                  return (
+                    <>
+                      <span>Правильно: <Marked chars={d.b} ok={d.okB} /></span>
+                      <span className="fb-note">Вы написали: <Marked chars={d.a} ok={d.okA} /></span>
+                    </>
+                  );
+                })() : fb.correct && (!fb.ok || fb.showCorrect) && <span>Правильно: <Nl text={fb.correct} /></span>}
                 {fb.note && <span className="fb-note">{fb.note}</span>}
               </div>
               <button type="button" className={cx('btn', fb.ok ? 'btn-ok' : 'btn-bad')} onClick={next} autoFocus>
@@ -233,6 +242,27 @@ export function Session({
       </AnimatePresence>
     </div>
   );
+}
+
+// Подсветка расхождений: какие буквы пропущены в ответе и какие в нём лишние
+function lcsMarks(got, want) {
+  const a = [...got], b = [...want];
+  const eq = (x, y) => x.toLowerCase() === y.toLowerCase();
+  const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) dp[i][j] = eq(a[i], b[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  }
+  const okA = new Array(a.length).fill(false), okB = new Array(b.length).fill(false);
+  let i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    if (eq(a[i], b[j])) { okA[i] = okB[j] = true; i++; j++; }
+    else if (dp[i][j + 1] >= dp[i + 1][j]) j++;
+    else i++;
+  }
+  return { a, b, okA, okB };
+}
+function Marked({ chars, ok }) {
+  return <span lang={LANG}>{chars.map((c, k) => (ok[k] ? c : <mark key={k} className="diff-bad">{c}</mark>))}</span>;
 }
 
 // Задание для сохранения: без пометки «повтор ошибки»
