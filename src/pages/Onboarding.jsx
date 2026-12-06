@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Sprout, GraduationCap, ListChecks, Bell, Mail, Check } from 'lucide-react';
 import { GOALS, DAILY_GOALS, LEVELS } from '../data/index.js';
 import { useStore, updateProfile, setOnboarded } from '../lib/store.js';
-import { accountsEnabled } from '../lib/backend.js';
+import { accountsEnabled, emailReady } from '../lib/backend.js';
 import { useAuth } from '../lib/auth.jsx';
 import { RegisterForm } from './Auth.jsx';
 import { Switch, LevelBadge } from '../components/ui.jsx';
@@ -164,7 +164,7 @@ export default function Onboarding() {
                     )}
                   </AnimatePresence>
                 </div>
-                {p.emailReminders && !accountsEnabled && <p className="small muted">Напоминания заработают после подключения сервера аккаунтов.</p>}
+                {p.emailReminders && (!accountsEnabled || !emailReady) && <p className="small muted">Письма-напоминания скоро появятся: выбор сохранится, и они начнут приходить автоматически.</p>}
                 {p.emailReminders && accountsEnabled && !user && <p className="small muted">Для писем понадобится бесплатный аккаунт — создадим его на следующем шаге.</p>}
               </>
             )}

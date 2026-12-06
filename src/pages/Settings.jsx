@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import { Sun, Moon, Monitor, Palette, Type, Volume2, Bell, User, Database, Download, Trash2, RotateCcw, KeyRound, Mail, LogOut, Check } from 'lucide-react';
 import { useStore, updateSettings, updateProfile, resetProgress, getState, DEFAULT_SETTINGS } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
-import { backend, accountsEnabled, humanError } from '../lib/backend.js';
+import { backend, accountsEnabled, emailReady, humanError } from '../lib/backend.js';
 import { PageHeader, Segmented, Switch, Modal, LevelBadge } from '../components/ui.jsx';
 import { getVoices, onVoices, speak, canSpeak } from '../lib/speech.js';
 import { checkUsername, checkEmail, passwordScore } from '../lib/validate.js';
@@ -154,7 +154,7 @@ export default function Settings() {
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
           </select>
         </Row>
-        <Row title="Напоминания на почту" desc={user ? `Письма придут на ${user.email}. Отписаться можно в любом письме.` : 'Нужен аккаунт с подтверждённой почтой'}>
+        <Row title="Напоминания на почту" desc={!user ? 'Нужен аккаунт' : emailReady ? `Письма придут на ${user.email}. Отписаться можно в любом письме.` : 'Скоро: письма начнут приходить, как только мы подключим почтовый сервис. Настройка сохранится.'}>
           <Switch checked={!!(user && p.emailReminders)} disabled={!user} onChange={(v) => updateProfile({ emailReminders: v })} label="Напоминания на почту" />
         </Row>
       </Section>

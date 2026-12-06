@@ -11,6 +11,9 @@ minimum_password_length = 8
 password_requirements = "letters_digits"
 
 [auth.email]
-enable_confirmations = true
+# Пока нет своего домена и почтового сервиса, подтверждение почты выключено:
+# встроенная почта Supabase шлёт письма только участникам команды.
+# После подключения Resend верните true.
+enable_confirmations = false
 double_confirm_changes = true
 secure_password_change = true

@@ -8,6 +8,8 @@ const URL_ = import.meta.env.VITE_SUPABASE_URL;
 const KEY_ = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export const MODE = URL_ && KEY_ ? 'supabase' : import.meta.env.DEV ? 'mock' : 'off';
+// Подключён ли свой почтовый сервис (Resend). Пока нет — письма не уходят, напоминания копятся в настройках.
+export const emailReady = import.meta.env.VITE_EMAIL_READY === 'true' || MODE === 'mock';
 
 const siteUrl = () => `${location.origin}${location.pathname}`;
 
@@ -16,7 +18,7 @@ export function humanError(e) {
   const msg = String(e?.message || e || '');
   const code = e?.code || '';
   if (e?.status === 429 || /rate limit|too many/i.test(msg)) return 'Слишком много попыток. Подождите пару минут и попробуйте снова.';
-  if (/email address not authorized|not authorized/i.test(msg)) return 'Регистрация пока открыта не для всех адресов: мы подключаем почтовый сервис. Попробуйте позже.';
+  if (/email address not authorized|not authorized/i.test(msg)) return 'Письма на этот адрес пока не отправляются: мы подключаем почтовый сервис. Попробуйте позже.';
   if (/invalid login credentials/i.test(msg)) return 'Неверная почта или пароль.';
   if (/email not confirmed/i.test(msg)) return 'Сначала подтвердите почту — мы отправили вам письмо со ссылкой.';
   if (/already registered|already exists/i.test(msg)) return 'Аккаунт с этой почтой уже существует.';
