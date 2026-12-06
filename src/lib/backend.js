@@ -16,6 +16,7 @@ export function humanError(e) {
   const msg = String(e?.message || e || '');
   const code = e?.code || '';
   if (e?.status === 429 || /rate limit|too many/i.test(msg)) return 'Слишком много попыток. Подождите пару минут и попробуйте снова.';
+  if (/email address not authorized|not authorized/i.test(msg)) return 'Регистрация пока открыта не для всех адресов: мы подключаем почтовый сервис. Попробуйте позже.';
   if (/invalid login credentials/i.test(msg)) return 'Неверная почта или пароль.';
   if (/email not confirmed/i.test(msg)) return 'Сначала подтвердите почту — мы отправили вам письмо со ссылкой.';
   if (/already registered|already exists/i.test(msg)) return 'Аккаунт с этой почтой уже существует.';

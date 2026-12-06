@@ -2,3 +2,15 @@
 [functions.send-reminders]
 # Функцию вызывает только pg_cron; доступ проверяется по заголовку x-cron-secret
 verify_jwt = false
+
+# Вход и регистрация (supabase config push меняет только перечисленные здесь параметры)
+[auth]
+site_url = "https://bomba123-cool.github.io/NeoDeo/"
+additional_redirect_urls = ["https://bomba123-cool.github.io/NeoDeo/", "http://localhost:5173/**"]
+minimum_password_length = 8
+password_requirements = "letters_digits"
+
+[auth.email]
+enable_confirmations = true
+double_confirm_changes = true
+secure_password_change = true
