@@ -1,0 +1,267 @@
+// Локальное состояние приложения: прогресс, настройки, профиль обучения.
+// Хранится в localStorage и синхронизируется с сервером (см. lib/auth.jsx).
+import { useSyncExternalStore } from 'react';
+import { today, addDays, shuffle, debounce, userTimezone } from './utils.js';
+import { newCard, review } from './srs.js';
+import { WORD, GRAMMAR, TEXTS } from '../data/index.js';
+
+const KEY = 'neodeo:v3';
+const LEGACY_KEY = 'neodeo:v2';
+
+export const DEFAULT_SETTINGS = {
+  theme: 'system',      // light | dark | system
+  accent: 'orange',     // orange | blue | green | violet | pink | teal
+  textScale: 1,         // 0.9 – 1.3
+  font: 'onest',        // onest | system | serif
+  radius: 'soft',       // soft | sharp
+  density: 'normal',    // normal | compact
+  motion: 'system',     // system | full | reduced
+  sounds: true,
+  translit: true,       // показывать примерное произношение
+  autoplay: true,       // автоматически озвучивать слова
+  rate: 0.9,            // скорость речи
+  voice: '',
+  sessionLen: 8,        // заданий в упражнении
+};
+
+export const DEFAULT_PROFILE = {
+  goals: [],
+  level: null,
+  dailyGoal: 50,
+  studyDays: [1, 2, 3, 4, 5, 6, 7],
+  reminderHour: 19,
+  emailReminders: false,
+  timezone: userTimezone(),
+};
+
+const fresh = () => ({
+  v: 3,
+  onboarded: false,
+  profile: { ...DEFAULT_PROFILE },
+  settings: { ...DEFAULT_SETTINGS },
+  xp: 0,
+  daily: {},          // { 'YYYY-MM-DD': xp }
+  streak: 0,
+  lastDay: null,
+  known: {},          // { wordId: 1 }
+  srs: {},            // { wordId: card }
+  best: {},           // { key: pct }
+  done: {},           // { 'grammar:id' | 'text:id' | 'test' : 'YYYY-MM-DD' }
+  stats: { exercises: 0, perfect: 0, speakOk: 0, reviews: 0, challenges: 0, answers: 0, correct: 0 },
+  achievements: {},   // { id: 'YYYY-MM-DD' }
+  seen: {},           // очереди «давно не показанных» заданий
+  updatedAt: 0,
+});
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      const base = fresh();
+      return {
+        ...base, ...s,
+        profile: { ...base.profile, ...s.profile },
+        settings: { ...base.settings, ...s.settings },
+        stats: { ...base.stats, ...s.stats },
+      };
+    }
+    // Перенос прогресса из первой версии сайта
+    const old = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null');
+    if (old && typeof old === 'object') {
+      const s = fresh();
+      for (const id of Object.keys(old.known || {})) if (WORD[id]) { s.known[id] = 1; s.srs[id] = newCard(); }
+      s.xp = Math.max(0, Math.min(100000, +old.xp || 0));
+      s.best = typeof old.best === 'object' && old.best ? { ...old.best } : {};
+      if (['A1', 'A2', 'B1', 'B2'].includes(old.level)) s.profile.level = old.level;
+      return s;
+    }
+  } catch { /* повреждённые данные — начинаем заново */ }
+  return fresh();
+}
+
+let state = load();
+const subs = new Set();
+const events = new EventTarget();
+
+const persist = debounce(() => {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* приватный режим или нет места */ }
+}, 250);
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => persist.flush());
+
+export const getState = () => state;
+export function setState(update, { silent = false } = {}) {
+  const next = typeof update === 'function' ? update(state) : { ...state, ...update };
+  if (next === state) return;
+  state = { ...next, updatedAt: Date.now() };
+  persist();
+  if (!silent) checkAchievements();
+  subs.forEach((fn) => fn());
+}
+export function subscribe(fn) { subs.add(fn); return () => subs.delete(fn); }
+export function useStore(selector = (s) => s) {
+  return useSyncExternalStore(subscribe, () => selector(state), () => selector(state));
+}
+export const on = (name, fn) => {
+  const h = (e) => fn(e.detail);
+  events.addEventListener(name, h);
+  return () => events.removeEventListener(name, h);
+};
+export const emit = (name, detail) => events.dispatchEvent(new CustomEvent(name, { detail }));
+
+/* ---------- Производные значения ---------- */
+export const todayXP = (s = state) => s.daily[today()] || 0;
+export function currentStreak(s = state) {
+  if (!s.lastDay) return 0;
+  const t = today();
+  return s.lastDay === t || s.lastDay === addDays(t, -1) ? s.streak : 0;
+}
+export const knownCount = (s = state) => Object.keys(s.known).length;
+export const dueIds = (s = state, day = today()) =>
+  Object.entries(s.srs).filter(([id, c]) => WORD[id] && c.d <= day).sort((a, b) => a[1].d.localeCompare(b[1].d)).map(([id]) => id);
+
+/* ---------- Действия ---------- */
+export function addXP(n) {
+  if (!(n > 0)) return;
+  const t = today();
+  setState((s) => {
+    const streak = s.lastDay === t ? s.streak : s.lastDay === addDays(t, -1) ? s.streak + 1 : 1;
+    return { ...s, xp: s.xp + n, daily: { ...s.daily, [t]: (s.daily[t] || 0) + n }, streak, lastDay: t };
+  });
+  emit('xp', n);
+}
+
+// Ответ по слову: добавляет его в «выученные» и в очередь повторения
+export function answerWord(id, grade) {
+  if (!WORD[id]) return;
+  setState((s) => {
+    const card = review(s.srs[id] || (grade === 'again' ? null : newCard()), grade);
+    const known = grade === 'again' ? s.known : { ...s.known, [id]: 1 };
+    return { ...s, srs: { ...s.srs, [id]: card }, known };
+  });
+}
+export function reviewWord(id, grade) {
+  answerWord(id, grade);
+  setState((s) => ({ ...s, stats: { ...s.stats, reviews: s.stats.reviews + 1 } }));
+}
+export function setKnown(id, on) {
+  setState((s) => {
+    const known = { ...s.known };
+    const srs = { ...s.srs };
+    if (on) { known[id] = 1; if (!srs[id]) srs[id] = review(newCard(), 'good'); }
+    else { delete known[id]; delete srs[id]; }
+    return { ...s, known, srs };
+  });
+}
+
+export function recordAnswer(ok) {
+  setState((s) => ({ ...s, stats: { ...s.stats, answers: s.stats.answers + 1, correct: s.stats.correct + (ok ? 1 : 0) } }), { silent: true });
+}
+
+export function finishExercise(key, pct) {
+  setState((s) => ({
+    ...s,
+    best: key ? { ...s.best, [key]: Math.max(s.best[key] || 0, pct) } : s.best,
+    stats: { ...s.stats, exercises: s.stats.exercises + 1, perfect: s.stats.perfect + (pct === 100 ? 1 : 0) },
+  }));
+}
+export function markDone(key) {
+  setState((s) => (s.done[key] ? s : { ...s, done: { ...s.done, [key]: today() } }));
+}
+export function bumpStat(name, by = 1) {
+  setState((s) => ({ ...s, stats: { ...s.stats, [name]: (s.stats[name] || 0) + by } }));
+}
+export function updateSettings(patch) {
+  setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }), { silent: true });
+}
+export function updateProfile(patch) {
+  setState((s) => ({ ...s, profile: { ...s.profile, ...patch } }), { silent: true });
+}
+export function setOnboarded(v = true) { setState({ onboarded: v }, { silent: true }); }
+export function resetProgress() {
+  setState((s) => ({ ...fresh(), onboarded: s.onboarded, profile: s.profile, settings: s.settings }), { silent: true });
+}
+export function resetAll() { state = fresh(); persist.flush(); subs.forEach((fn) => fn()); }
+
+// Выбор заданий без повторов: сначала ещё не показанные, потом самые давние
+export function pickFresh(key, pool, n, idOf = (x) => x.id) {
+  const byKey = new Map(pool.map((x) => [idOf(x), x]));
+  const order = (state.seen[key] || []).filter((id) => byKey.has(id));
+  const shown = new Set(order);
+  const unseen = shuffle(pool.filter((x) => !shown.has(idOf(x))));
+  const picked = [...unseen, ...order.map((id) => byKey.get(id))].slice(0, n);
+  const ids = new Set(picked.map(idOf));
+  const next = [...order.filter((id) => !ids.has(id)), ...ids];
+  // Без уведомления подписчиков: функция вызывается во время отрисовки, а очередь нигде не показывается
+  state = { ...state, seen: { ...state.seen, [key]: next } };
+  persist();
+  return shuffle(picked);
+}
+
+/* ---------- Достижения ---------- */
+const RULES = {
+  first: (s) => s.stats.exercises >= 1,
+  words10: (s) => knownCount(s) >= 10,
+  words50: (s) => knownCount(s) >= 50,
+  words150: (s) => knownCount(s) >= 150,
+  words300: (s) => knownCount(s) >= 300,
+  streak3: (s) => s.streak >= 3,
+  streak7: (s) => s.streak >= 7,
+  streak30: (s) => s.streak >= 30,
+  perfect: (s) => s.stats.perfect >= 1,
+  grammar5: (s) => GRAMMAR.filter((g) => s.done[`grammar:${g.id}`]).length >= 5,
+  reader3: (s) => TEXTS.filter((t) => s.done[`text:${t.id}`]).length >= 3,
+  speaker: (s) => s.stats.speakOk >= 10,
+  review100: (s) => s.stats.reviews >= 100,
+  challenge: (s) => s.stats.challenges >= 1,
+  goal: (s) => todayXP(s) >= s.profile.dailyGoal,
+  xp1000: (s) => s.xp >= 1000,
+};
+function checkAchievements() {
+  const got = [];
+  for (const [id, rule] of Object.entries(RULES)) {
+    if (!state.achievements[id] && rule(state)) got.push(id);
+  }
+  if (!got.length) return;
+  const t = today();
+  state = { ...state, achievements: { ...state.achievements, ...Object.fromEntries(got.map((id) => [id, t])) } };
+  persist();
+  got.forEach((id) => emit('achievement', id));
+}
+
+/* ---------- Данные для синхронизации с сервером ---------- */
+export const progressSnapshot = (s = state) => {
+  const from = addDays(today(), -120);
+  const daily = Object.fromEntries(Object.entries(s.daily).filter(([d]) => d >= from));
+  return { known: s.known, srs: s.srs, best: s.best, done: s.done, stats: s.stats, achievements: s.achievements, daily };
+};
+
+// Слияние локального и серверного прогресса: ничего не теряем
+export function mergeProgress(remote) {
+  if (!remote || typeof remote !== 'object') return;
+  setState((s) => {
+    const srs = { ...s.srs };
+    for (const [id, c] of Object.entries(remote.srs || {})) {
+      if (!WORD[id] || !c || typeof c !== 'object') continue;
+      const mine = srs[id];
+      if (!mine || (c.r || 0) > (mine.r || 0) || ((c.r || 0) === (mine.r || 0) && (c.d || '') > (mine.d || ''))) srs[id] = c;
+    }
+    const maxMap = (a = {}, b = {}) => {
+      const out = { ...a };
+      for (const [k, v] of Object.entries(b)) if (typeof v === 'number') out[k] = Math.max(out[k] || 0, v);
+      return out;
+    };
+    const known = { ...s.known };
+    for (const id of Object.keys(remote.known || {})) if (WORD[id]) known[id] = 1;
+    return {
+      ...s,
+      known,
+      srs,
+      best: maxMap(s.best, remote.best),
+      stats: maxMap(s.stats, remote.stats),
+      daily: maxMap(s.daily, remote.daily),
+      done: { ...(remote.done || {}), ...s.done },
+      achievements: { ...(remote.achievements || {}), ...s.achievements },
+    };
+  }, { silent: true });
+}

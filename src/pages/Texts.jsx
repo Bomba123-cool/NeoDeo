@@ -1,0 +1,165 @@
+// Тексты и диалоги: чтение с озвучкой, перевод по нажатию на слово, вопросы
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { AnimatePresence, motion } from 'motion/react';
+import { Play, Square, Eye, EyeOff, ArrowRight, BookOpenCheck } from 'lucide-react';
+import { TEXTS, TEXT_BY_ID, LEVELS, LEVEL_IDS, textsOf, translateWord } from '../data/index.js';
+import { useStore, markDone } from '../lib/store.js';
+import { PageHeader, Segmented, SpeakButton, LevelBadge, Nl } from '../components/ui.jsx';
+import { Session } from '../exercises/Session.jsx';
+import { textItems } from '../exercises/generators.js';
+import { speak, stopSpeaking, canSpeak } from '../lib/speech.js';
+import { cx } from '../lib/utils.js';
+
+export function TextList() {
+  const [params, setParams] = useSearchParams();
+  const profileLevel = useStore((s) => s.profile.level);
+  const done = useStore((s) => s.done);
+  const level = LEVEL_IDS.includes(params.get('level')) ? params.get('level') : profileLevel || 'A1';
+  return (
+    <div>
+      <PageHeader title="Тексты и диалоги" subtitle={`Живой язык в контексте: слушайте, читайте, нажимайте на незнакомые слова. Прочитано ${TEXTS.filter((t) => done[`text:${t.id}`]).length} из ${TEXTS.length}.`} />
+      <Segmented className="level-seg" label="Уровень" value={level} onChange={(v) => setParams({ level: v }, { replace: true })} options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
+      <motion.div key={level} className="text-grid" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
+        {textsOf(level).map((t) => (
+          <Link key={t.id} to={`/texts/${t.id}`} className={cx('text-card', done[`text:${t.id}`] && 'done')}>
+            <span className="text-emoji">{t.icon}</span>
+            <b>{t.title}</b>
+            <span className="muted small" lang="nl">{t.nl}</span>
+            <span className="tag">{t.kind === 'dialog' ? 'Диалог' : 'Текст'} · {t.lines.length} фраз{done[`text:${t.id}`] ? ' · прочитан' : ''}</span>
+          </Link>
+        ))}
+      </motion.div>
+    </div>
+  );
+}
+
+function Line({ line, idx, active, showRu, glossary, onWord }) {
+  const [who, nl, ru] = line;
+  const [open, setOpen] = useState(false);
+  const words = nl.split(/(\s+)/);
+  return (
+    <div className={cx('line', active && 'active', who && 'has-who')}>
+      {who && <span className="who">{who}</span>}
+      <div className="line-body">
+        <p className="line-nl" lang="nl">
+          {words.map((w, i) => (/\s+/.test(w) ? w : (
+            <button key={i} type="button" className="wtap" onClick={(e) => onWord(w, e.currentTarget, glossary)}>{w}</button>
+          )))}
+        </p>
+        <AnimatePresence initial={false}>
+          {(showRu || open) && (
+            <motion.p className="line-ru" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }}>{ru}</motion.p>
+          )}
+        </AnimatePresence>
+      </div>
+      <div className="line-tools">
+        <SpeakButton text={nl} size="sm" />
+        {!showRu && <button type="button" className="icon-btn icon-btn-sm" onClick={() => setOpen((o) => !o)} aria-label="Перевод фразы" title="Перевод">{open ? <EyeOff size={15} /> : <Eye size={15} />}</button>}
+      </div>
+    </div>
+  );
+}
+
+export function TextReader() {
+  const { id } = useParams();
+  const t = TEXT_BY_ID[id];
+  const done = useStore((s) => s.done[`text:${id}`]);
+  const [showRu, setShowRu] = useState(false);
+  const [playing, setPlaying] = useState(-1);
+  const [pop, setPop] = useState(null);
+  const stop = useRef(false);
+  useEffect(() => () => { stop.current = true; stopSpeaking(); }, []);
+  useEffect(() => {
+    if (!pop) return undefined;
+    const close = () => setPop(null);
+    window.addEventListener('scroll', close, { passive: true });
+    return () => window.removeEventListener('scroll', close);
+  }, [pop]);
+  if (!t) return <Navigate to="/texts" replace />;
+
+  const playAll = async () => {
+    if (playing >= 0) { stop.current = true; stopSpeaking(); setPlaying(-1); return; }
+    stop.current = false;
+    for (let i = 0; i < t.lines.length; i++) {
+      if (stop.current) break;
+      setPlaying(i);
+      await speak(t.lines[i][1]);
+    }
+    setPlaying(-1);
+  };
+  const onWord = (token, el, glossary) => {
+    const hit = translateWord(token, glossary);
+    const r = el.getBoundingClientRect();
+    const clean = token.replace(/[.,!?;:«»"()]/g, '');
+    speak(clean);
+    setPop({ x: r.left + r.width / 2, y: r.bottom + 8, word: clean, tr: hit?.ru || null });
+  };
+
+  return (
+    <article className="reader">
+      <PageHeader
+        back={`/texts?level=${t.level}`}
+        eyebrow={<><LevelBadge level={t.level} /> {t.kind === 'dialog' ? 'Диалог' : 'Текст'}</>}
+        title={<><span className="title-emoji">{t.icon}</span> {t.title}</>}
+        subtitle={<span lang="nl">{t.nl}</span>}
+      />
+      <div className="reader-tools">
+        {canSpeak && <button type="button" className="btn btn-secondary" onClick={playAll}>{playing >= 0 ? <><Square size={16} /> Стоп</> : <><Play size={16} /> Слушать всё</>}</button>}
+        <button type="button" className="btn btn-ghost" onClick={() => setShowRu((v) => !v)}>{showRu ? <><EyeOff size={16} /> Скрыть перевод</> : <><Eye size={16} /> Показать перевод</>}</button>
+      </div>
+      <p className="muted small">Нажмите на любое слово, чтобы услышать его и увидеть перевод.</p>
+      <div className="card lines" onClick={(e) => { if (!e.target.closest('.wtap')) setPop(null); }}>
+        {t.lines.map((l, i) => <Line key={i} idx={i} line={l} active={playing === i} showRu={showRu} glossary={t.glossary} onWord={onWord} />)}
+      </div>
+
+      <h3 className="section-title">Словарик</h3>
+      <div className="glossary">
+        {t.glossary.map(([nl, ru]) => (
+          <div key={nl} className="gloss-row"><SpeakButton text={nl} size="sm" /><Nl text={nl} /><span className="muted">{ru}</span></div>
+        ))}
+      </div>
+
+      <div className="card practice-cta">
+        <div>
+          <h3>{done ? 'Текст прочитан' : 'Проверьте понимание'}</h3>
+          <p className="muted small">{t.questions.length} вопроса по содержанию</p>
+        </div>
+        <Link to={`/texts/${t.id}/quiz`} className="btn btn-primary btn-lg"><BookOpenCheck size={18} /> Ответить на вопросы</Link>
+      </div>
+
+      <AnimatePresence>
+        {pop && (
+          <motion.div
+            className="word-pop" role="tooltip"
+            style={{ left: Math.min(Math.max(pop.x, 110), window.innerWidth - 110), top: pop.y }}
+            initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+          >
+            <b lang="nl">{pop.word}</b>
+            <span>{pop.tr || 'Нет в словаре — откройте перевод фразы'}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </article>
+  );
+}
+
+export function TextQuiz() {
+  const { id } = useParams();
+  const t = TEXT_BY_ID[id];
+  if (!t) return <Navigate to="/texts" replace />;
+  return (
+    <Session
+      title={t.title}
+      back={`/texts/${id}`}
+      make={() => textItems(t)}
+      storeKey={`text:${id}`}
+      xpPer={15}
+      retryMistakes={false}
+      onFinish={(r) => { if (r.pct >= 60) markDone(`text:${id}`); }}
+      resultExtra={(r) => (r.pct >= 60 ? <p className="ok-text">Текст засчитан ✓</p> : <p className="muted small">Перечитайте текст и попробуйте ещё раз.</p>)}
+      doneLabel="К текстам"
+      doneTo={`/texts?level=${t.level}`}
+    />
+  );
+}

@@ -1,0 +1,113 @@
+// Уроки грамматики
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { motion } from 'motion/react';
+import { Check, ChevronRight, Lightbulb, ArrowRight, ArrowLeft } from 'lucide-react';
+import { GRAMMAR, GRAMMAR_BY_ID, LEVELS, LEVEL_IDS, grammarOf } from '../data/index.js';
+import { useStore, markDone } from '../lib/store.js';
+import { PageHeader, Segmented, Rich, SpeakButton, LevelBadge } from '../components/ui.jsx';
+import { Session } from '../exercises/Session.jsx';
+import { grammarItems } from '../exercises/generators.js';
+import { cx } from '../lib/utils.js';
+
+export function GrammarList() {
+  const [params, setParams] = useSearchParams();
+  const profileLevel = useStore((s) => s.profile.level);
+  const done = useStore((s) => s.done);
+  const level = LEVEL_IDS.includes(params.get('level')) ? params.get('level') : profileLevel || 'A1';
+  const total = GRAMMAR.filter((g) => done[`grammar:${g.id}`]).length;
+  return (
+    <div>
+      <PageHeader title="Грамматика" subtitle={`Короткие понятные объяснения на русском и упражнения после каждого урока. Пройдено ${total} из ${GRAMMAR.length}.`} />
+      <Segmented className="level-seg" label="Уровень" value={level} onChange={(v) => setParams({ level: v }, { replace: true })} options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
+      <motion.div key={level} className="list" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
+        {grammarOf(level).map((g, i) => (
+          <Link key={g.id} to={`/grammar/${g.id}`} className="list-row">
+            <span className={cx('step-num', done[`grammar:${g.id}`] && 'done')}>{done[`grammar:${g.id}`] ? <Check size={16} /> : i + 1}</span>
+            <span className="lesson-emoji">{g.icon}</span>
+            <span className="grow"><b>{g.title}</b><span className="muted small block">{g.summary}</span></span>
+            <ChevronRight size={18} className="muted" />
+          </Link>
+        ))}
+      </motion.div>
+    </div>
+  );
+}
+
+export function GrammarLesson() {
+  const { id } = useParams();
+  const g = GRAMMAR_BY_ID[id];
+  const done = useStore((s) => s.done[`grammar:${id}`]);
+  const best = useStore((s) => s.best[`grammar:${id}`]);
+  if (!g) return <Navigate to="/grammar" replace />;
+  const list = grammarOf(g.level);
+  const pos = list.findIndex((x) => x.id === g.id);
+  const next = list[pos + 1] || GRAMMAR[GRAMMAR.indexOf(g) + 1];
+  const prev = list[pos - 1];
+  return (
+    <article className="lesson">
+      <PageHeader
+        back={`/grammar?level=${g.level}`}
+        eyebrow={<><LevelBadge level={g.level} /> Урок {pos + 1} из {list.length}</>}
+        title={<><span className="title-emoji">{g.icon}</span> {g.title}</>}
+        subtitle={g.summary}
+      />
+      {g.sections.map((sec, i) => (
+        <motion.section key={sec.h} className="lesson-sec card" initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.35, delay: i * 0.03 }}>
+          <h2>{sec.h}</h2>
+          {sec.p && <p><Rich text={sec.p} /></p>}
+          {sec.table && (
+            <div className="table-wrap">
+              <table>
+                <thead><tr>{sec.table.head.map((h, j) => <th key={j}>{h}</th>)}</tr></thead>
+                <tbody>{sec.table.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k} lang={k > 0 ? 'nl' : undefined}>{c}</td>)}</tr>)}</tbody>
+              </table>
+            </div>
+          )}
+          {sec.ex && (
+            <ul className="examples">
+              {sec.ex.map(([nl, ru]) => (
+                <li key={nl}>
+                  <SpeakButton text={nl.replace(/→.*$/, '').replace(/…/g, '')} size="sm" />
+                  <span><span className="nl" lang="nl">{nl}</span><span className="muted block small">{ru}</span></span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </motion.section>
+      ))}
+      <div className="tip"><Lightbulb size={18} /><p><Rich text={g.tip} /></p></div>
+
+      <div className="card practice-cta">
+        <div>
+          <h3>{done ? 'Урок пройден' : 'Закрепите правило'}</h3>
+          <p className="muted small">{g.exercises.length} упражнений{best != null ? ` · лучший результат ${best}%` : ''}</p>
+        </div>
+        <Link to={`/grammar/${g.id}/practice`} className="btn btn-primary btn-lg">{done ? 'Повторить' : 'Начать практику'} <ArrowRight size={18} /></Link>
+      </div>
+      <nav className="lesson-nav">
+        {prev ? <Link to={`/grammar/${prev.id}`} className="btn btn-ghost"><ArrowLeft size={16} /> {prev.title}</Link> : <span />}
+        {next && <Link to={`/grammar/${next.id}`} className="btn btn-ghost">{next.title} <ArrowRight size={16} /></Link>}
+      </nav>
+    </article>
+  );
+}
+
+export function GrammarPractice() {
+  const { id } = useParams();
+  const g = GRAMMAR_BY_ID[id];
+  if (!g) return <Navigate to="/grammar" replace />;
+  return (
+    <Session
+      title={g.title}
+      back={`/grammar/${id}`}
+      make={() => grammarItems(g)}
+      storeKey={`grammar:${id}`}
+      xpPer={12}
+      onFinish={(r) => { if (r.pct >= 60) markDone(`grammar:${id}`); }}
+      resultExtra={(r) => (r.pct >= 60
+        ? <p className="ok-text">Урок засчитан ✓</p>
+        : <p className="muted small">Чтобы засчитать урок, нужно 60% правильных ответов. Перечитайте правило и попробуйте снова.</p>)}
+      doneLabel="К уроку"
+    />
+  );
+}

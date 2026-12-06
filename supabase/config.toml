@@ -1,0 +1,4 @@
+# Настройки для Supabase CLI (supabase functions deploy)
+[functions.send-reminders]
+# Функцию вызывает только pg_cron; доступ проверяется по заголовку x-cron-secret
+verify_jwt = false

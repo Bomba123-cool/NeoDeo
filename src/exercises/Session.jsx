@@ -1,0 +1,234 @@
+// Движок упражнения: прогресс, проверка, обратная связь, повтор ошибок, итог
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { AnimatePresence, motion } from 'motion/react';
+import { X, Check, XCircle, Timer, Sparkles, RotateCcw, ArrowRight, Flame } from 'lucide-react';
+import { Item } from './items.jsx';
+import { Bar, Confetti, Ring, Nl } from '../components/ui.jsx';
+import { addXP, answerWord, finishExercise, recordAnswer, currentStreak, useStore, todayXP } from '../lib/store.js';
+import { sfx } from '../lib/sounds.js';
+import { stopSpeaking } from '../lib/speech.js';
+import { fmtTime, cx, plural } from '../lib/utils.js';
+
+export function Session({
+  title, back, make, srs = false, storeKey, xpPer = 10, retryMistakes = true, timer = false,
+  onFinish, resultExtra, doneTo, doneLabel = 'Готово', emptyText = 'Здесь пока нет заданий.',
+}) {
+  const navigate = useNavigate();
+  const [queue, setQueue] = useState(() => make());
+  const [idx, setIdx] = useState(0);
+  const [phase, setPhase] = useState('answer'); // answer | feedback | done
+  const [fb, setFb] = useState(null);
+  const [round, setRound] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const firstTry = useRef(new Map()); // id задания → верно ли с первой попытки
+  const mistakes = useRef([]);
+  const started = useRef(performance.now());
+  const result = useRef(null);
+  const baseCount = useRef(queue.length);
+
+  useEffect(() => () => stopSpeaking(), []);
+  useEffect(() => {
+    if (!timer || phase === 'done') return undefined;
+    const t = setInterval(() => setElapsed(performance.now() - started.current), 500);
+    return () => clearInterval(t);
+  }, [timer, phase]);
+
+  const item = queue[idx];
+
+  const answer = useCallback((ok, info = {}) => {
+    if (phase !== 'answer' || !item) return;
+    const key = item.uid;
+    const isFirst = !firstTry.current.has(key);
+    if (isFirst) {
+      firstTry.current.set(key, ok);
+      recordAnswer(ok);
+      if (!ok) mistakes.current.push({ item, correct: info.correct });
+    }
+    if (srs && item.wordId) answerWord(item.wordId, info.grade || (ok ? 'good' : 'again'));
+    (ok ? sfx.ok : sfx.bad)();
+    setFb({ ok, correct: info.correct, note: info.note });
+    setPhase('feedback');
+    // Ошибку повторим в конце упражнения
+    if (!ok && retryMistakes && isFirst && item.kind !== 'match' && item.kind !== 'speak') {
+      setQueue((q) => [...q, { ...item, uid: `${item.uid}:r`, retry: true }]);
+    }
+  }, [phase, item, srs, retryMistakes]);
+
+  const finish = useCallback(() => {
+    const total = baseCount.current;
+    const correct = [...firstTry.current.entries()].filter(([k, v]) => v && !k.endsWith(':r')).length;
+    const pct = total ? Math.round((correct / total) * 100) : 0;
+    const xp = correct * xpPer + (total ? 10 : 0) + (pct === 100 ? 10 : 0);
+    const ms = performance.now() - started.current;
+    result.current = { correct, total, pct, xp, ms };
+    if (xp > 0) addXP(xp);
+    finishExercise(storeKey, pct);
+    sfx.done();
+    setPhase('done');
+    onFinish?.(result.current);
+  }, [xpPer, storeKey, onFinish]);
+
+  const next = useCallback(() => {
+    if (phase !== 'feedback') return;
+    stopSpeaking();
+    setFb(null);
+    if (idx + 1 >= queue.length) finish();
+    else { setIdx((i) => i + 1); setPhase('answer'); }
+  }, [phase, idx, queue.length, finish]);
+
+  useEffect(() => {
+    if (phase !== 'feedback') return undefined;
+    const fn = (e) => {
+      if (e.key === 'Enter' && !e.target.closest('textarea')) { e.preventDefault(); next(); }
+    };
+    // Небольшая пауза, чтобы Enter из поля ввода не пролистнул задание сразу
+    const t = setTimeout(() => window.addEventListener('keydown', fn), 120);
+    return () => { clearTimeout(t); window.removeEventListener('keydown', fn); };
+  }, [phase, next]);
+
+  const restart = () => {
+    const q = make();
+    firstTry.current = new Map();
+    mistakes.current = [];
+    started.current = performance.now();
+    baseCount.current = q.length;
+    setQueue(q); setIdx(0); setPhase('answer'); setFb(null); setElapsed(0); setRound((r) => r + 1);
+  };
+
+  const close = () => (back ? navigate(back) : navigate(-1));
+
+  if (!queue.length) {
+    return (
+      <div className="session">
+        <SessionTop title={title} onClose={close} value={0} />
+        <div className="session-body center"><p className="muted">{emptyText}</p><Link to={back || '/'} className="btn btn-secondary">Назад</Link></div>
+      </div>
+    );
+  }
+
+  if (phase === 'done') {
+    return (
+      <Result
+        title={title} r={result.current} mistakes={mistakes.current} onRetry={restart}
+        doneTo={doneTo || back || '/'} doneLabel={doneLabel} extra={resultExtra?.(result.current)}
+      />
+    );
+  }
+
+  const progress = (idx + (phase === 'feedback' ? 1 : 0)) / queue.length;
+  return (
+    <div className="session">
+      <SessionTop title={title} onClose={close} value={progress}
+        right={timer ? <span className="chip"><Timer size={14} />{fmtTime(elapsed)}</span> : <span className="counter">{Math.min(idx + 1, queue.length)} / {queue.length}</span>} />
+      <div className="session-body">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${round}:${idx}`}
+            className="item"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0, transition: { duration: 0.26, ease: [0.2, 0.7, 0.2, 1] } }}
+            exit={{ opacity: 0, x: -24, transition: { duration: 0.16 } }}
+          >
+            {item.title && <div className="item-title">{item.retry && <span className="retry-tag">Повтор ошибки</span>}{item.title}</div>}
+            <Item item={item} onAnswer={answer} locked={phase !== 'answer'} />
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      <AnimatePresence>
+        {phase === 'feedback' && fb && (
+          <motion.div
+            className={cx('feedback', fb.ok ? 'fb-ok' : 'fb-bad')}
+            initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
+            transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+            role="status"
+          >
+            <div className="feedback-inner">
+              <div className="fb-icon">{fb.ok ? <Check size={22} /> : <XCircle size={22} />}</div>
+              <div className="fb-text">
+                <b>{fb.ok ? pickPraise() : 'Не совсем'}</b>
+                {!fb.ok && fb.correct && <span>Правильно: <Nl text={fb.correct} /></span>}
+                {fb.note && <span className="fb-note">{fb.note}</span>}
+              </div>
+              <button type="button" className={cx('btn', fb.ok ? 'btn-ok' : 'btn-bad')} onClick={next} autoFocus>
+                Дальше <ArrowRight size={18} />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const PRAISE = ['Верно!', 'Отлично!', 'Goed zo!', 'Так держать!', 'Prima!', 'Точно!', 'Heel goed!'];
+const pickPraise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
+
+export function SessionTop({ title, onClose, value, right }) {
+  return (
+    <div className="session-top">
+      <button type="button" className="icon-btn icon-btn-sm" onClick={onClose} aria-label="Закрыть упражнение"><X size={20} /></button>
+      <div className="session-progress">
+        <div className="session-title">{title}</div>
+        <Bar value={value} />
+      </div>
+      <div className="session-right">{right}</div>
+    </div>
+  );
+}
+
+function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
+  const streak = useStore(currentStreak);
+  const goal = useStore((s) => s.profile.dailyGoal);
+  const today = useStore(todayXP);
+  const great = r.pct >= 80;
+  const msg = r.pct === 100 ? 'Безупречно!' : r.pct >= 80 ? 'Отличный результат!' : r.pct >= 50 ? 'Хорошая работа!' : 'Практика делает мастера';
+  return (
+    <div className="session result">
+      {great && <Confetti />}
+      <motion.div className="result-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+        <div className="eyebrow">{title}</div>
+        <Ring value={r.pct / 100} size={148} stroke={12} className={cx('result-ring', great ? 'good' : r.pct >= 50 ? 'mid' : 'low')}>
+          <span className="result-pct">{r.pct}%</span>
+        </Ring>
+        <h2>{msg}</h2>
+        <p className="muted">{r.correct} из {r.total} с первой попытки</p>
+        <div className="result-stats">
+          <div><Sparkles size={18} /><b>+{r.xp}</b><span>XP</span></div>
+          <div><Timer size={18} /><b>{fmtTime(r.ms)}</b><span>время</span></div>
+          <div><Flame size={18} /><b>{streak}</b><span>{plural(streak, 'день', 'дня', 'дней')} подряд</span></div>
+        </div>
+        <div className="goal-line">
+          <span>Цель дня</span>
+          <Bar value={today / goal} tone={today >= goal ? 'ok' : undefined} />
+          <span className="muted">{Math.min(today, goal)}/{goal} XP</span>
+        </div>
+        {extra}
+        {mistakes.length > 0 && (
+          <details className="mistakes">
+            <summary>Ошибки ({mistakes.length})</summary>
+            <ul>
+              {mistakes.map((m, i) => (
+                <li key={i}>
+                  <span className="muted">{describe(m.item)}</span>
+                  {m.correct && <> → <Nl text={m.correct} /></>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <div className="row gap-s wrap center">
+          <button type="button" className="btn btn-secondary" onClick={onRetry}><RotateCcw size={16} /> Ещё раз</button>
+          <Link to={doneTo} className="btn btn-primary">{doneLabel} <ArrowRight size={16} /></Link>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function describe(item) {
+  if (item.kind === 'order') return item.ru;
+  if (item.kind === 'speak') return item.nl;
+  if (item.prompt?.audio) return 'Аудирование';
+  return item.prompt?.text || item.title || '';
+}

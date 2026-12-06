@@ -1,0 +1,254 @@
+// Вход, регистрация, восстановление и смена пароля
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { AnimatePresence, motion } from 'motion/react';
+import { Eye, EyeOff, MailCheck, Loader2, Check, X } from 'lucide-react';
+import { useAuth } from '../lib/auth.jsx';
+import { backend, accountsEnabled, humanError } from '../lib/backend.js';
+import { getState } from '../lib/store.js';
+import { checkEmail, checkUsername, passwordScore } from '../lib/validate.js';
+import { PasswordMeter } from './Settings.jsx';
+import { toast } from '../lib/toast.js';
+import { cx, debounce } from '../lib/utils.js';
+
+function PasswordInput({ value, onChange, autoComplete, label = 'Пароль', invalid }) {
+  const [show, setShow] = useState(false);
+  return (
+    <label className="field"><span>{label}</span>
+      <div className="input-wrap">
+        <input className={cx('input', invalid && 'invalid')} type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)}
+          autoComplete={autoComplete} minLength={8} maxLength={72} required />
+        <button type="button" className="input-eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}>
+          {show ? <EyeOff size={17} /> : <Eye size={17} />}
+        </button>
+      </div>
+    </label>
+  );
+}
+
+function CheckEmail({ email }) {
+  const [wait, setWait] = useState(60);
+  useEffect(() => { const t = setInterval(() => setWait((w) => Math.max(0, w - 1)), 1000); return () => clearInterval(t); }, []);
+  return (
+    <div className="center">
+      <div className="big-icon ok"><MailCheck size={38} /></div>
+      <h2>Проверьте почту</h2>
+      <p className="muted">Мы отправили письмо на <b>{email}</b>. Откройте ссылку из письма в этом же браузере, чтобы подтвердить аккаунт.</p>
+      <p className="small muted">Письма нет? Проверьте папку «Спам».</p>
+      <button type="button" className="btn btn-secondary" disabled={wait > 0}
+        onClick={async () => { try { await backend.resendConfirmation(email); toast('Письмо отправлено ещё раз'); setWait(60); } catch (e) { toast(humanError(e), { kind: 'error' }); } }}>
+        {wait > 0 ? `Отправить ещё раз через ${wait} с` : 'Отправить ещё раз'}
+      </button>
+    </div>
+  );
+}
+
+export function RegisterForm({ onDone, compact }) {
+  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [pw, setPw] = useState('');
+  const [agree, setAgree] = useState(false);
+  const [hp, setHp] = useState(''); // ловушка для ботов
+  const [busy, setBusy] = useState(false);
+  const [avail, setAvail] = useState(null); // null | 'checking' | true | false
+  const [touched, setTouched] = useState({});
+  const [sent, setSent] = useState(null);
+  const check = useRef(debounce(async (name) => {
+    try { setAvail(await backend.usernameAvailable(name)); } catch { setAvail(null); }
+  }, 450)).current;
+  useEffect(() => {
+    if (!username || checkUsername(username)) { setAvail(null); return; }
+    setAvail('checking');
+    check(username.trim());
+  }, [username, check]);
+
+  const eErr = checkEmail(email);
+  const uErr = checkUsername(username);
+  const sc = passwordScore(pw);
+  const valid = !eErr && !uErr && sc.ok && agree && avail !== false;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setTouched({ email: 1, username: 1, pw: 1 });
+    if (!valid || busy) return;
+    if (hp) return;
+    setBusy(true);
+    const p = getState().profile;
+    try {
+      const r = await backend.signUp({
+        email: email.trim(), password: pw, username: username.trim(),
+        meta: {
+          level: p.level, goals: p.goals, daily_goal: p.dailyGoal, study_days: p.studyDays,
+          reminder_hour: p.reminderHour, email_reminders: p.emailReminders, timezone: p.timezone,
+        },
+      });
+      if (r.needsConfirm) setSent(email.trim());
+      else { toast('Аккаунт создан! Добро пожаловать 🎉', { kind: 'success' }); onDone?.(); }
+    } catch (ex) {
+      toast(humanError(ex), { kind: 'error', ms: 5000 });
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+    setBusy(false);
+  };
+
+  if (sent) return <CheckEmail email={sent} />;
+  return (
+    <form className="form" onSubmit={submit} noValidate>
+      <label className="field"><span>Почта</span>
+        <input className={cx('input', touched.email && eErr && 'invalid')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, email: 1 }))} autoComplete="email" maxLength={254} required />
+        {touched.email && eErr && <span className="field-err">{eErr}</span>}
+      </label>
+      <label className="field"><span>Имя пользователя <small className="muted">— видно в рейтинге</small></span>
+        <div className="input-wrap">
+          <input className={cx('input', touched.username && (uErr || avail === false) && 'invalid')} value={username} onChange={(e) => setUsername(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, username: 1 }))} autoComplete="username" maxLength={20} required />
+          <span className="input-status">
+            {avail === 'checking' && <Loader2 size={16} className="spin" />}
+            {avail === true && <Check size={16} className="c-ok" />}
+            {avail === false && <X size={16} className="c-bad" />}
+          </span>
+        </div>
+        {(touched.username && uErr) ? <span className="field-err">{uErr}</span> : avail === false ? <span className="field-err">Это имя уже занято</span> : <span className="field-hint">3–20 символов: буквы, цифры, _ . -</span>}
+      </label>
+      <PasswordInput value={pw} onChange={setPw} autoComplete="new-password" invalid={touched.pw && !sc.ok} />
+      {pw && <PasswordMeter sc={sc} />}
+      <input className="hp" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} aria-hidden="true" name="website" />
+      <label className="check-field">
+        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+        <span>Я согласен(на) с <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="link">политикой конфиденциальности</Link></span>
+      </label>
+      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy || !valid}>
+        {busy ? <Loader2 size={18} className="spin" /> : null} Создать бесплатный аккаунт
+      </button>
+      {!compact && <p className="small muted center">Уже есть аккаунт? <Link to="/auth?mode=login" className="link">Войти</Link></p>}
+    </form>
+  );
+}
+
+function LoginForm() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy || checkEmail(email) || !pw) return;
+    setBusy(true);
+    try {
+      await backend.signIn({ email: email.trim(), password: pw });
+      toast('С возвращением!', { kind: 'success' });
+      navigate('/');
+    } catch (ex) {
+      if (/not confirmed/i.test(ex?.message || '')) setUnconfirmed(true);
+      toast(humanError(ex), { kind: 'error' });
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    setBusy(false);
+  };
+  if (unconfirmed) return <CheckEmail email={email.trim()} />;
+  return (
+    <form className="form" onSubmit={submit}>
+      <label className="field"><span>Почта</span>
+        <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={254} required autoFocus />
+      </label>
+      <PasswordInput value={pw} onChange={setPw} autoComplete="current-password" />
+      <div className="row between small">
+        <Link to="/auth?mode=reset" className="link">Забыли пароль?</Link>
+      </div>
+      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy || !!checkEmail(email) || !pw}>
+        {busy && <Loader2 size={18} className="spin" />} Войти
+      </button>
+      <p className="small muted center">Нет аккаунта? <Link to="/auth?mode=register" className="link">Создать бесплатно</Link></p>
+    </form>
+  );
+}
+
+function ResetForm() {
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (checkEmail(email) || busy) return;
+    setBusy(true);
+    try { await backend.resetPassword(email.trim()); setSent(true); }
+    catch (ex) { toast(humanError(ex), { kind: 'error' }); }
+    setBusy(false);
+  };
+  if (sent) {
+    return (
+      <div className="center">
+        <div className="big-icon ok"><MailCheck size={38} /></div>
+        <h2>Письмо отправлено</h2>
+        <p className="muted">Если аккаунт с адресом <b>{email}</b> существует, вы получите письмо со ссылкой для смены пароля.</p>
+        <Link to="/auth?mode=login" className="btn btn-secondary">Вернуться ко входу</Link>
+      </div>
+    );
+  }
+  return (
+    <form className="form" onSubmit={submit}>
+      <p className="muted">Укажите почту — мы пришлём ссылку для смены пароля.</p>
+      <label className="field"><span>Почта</span>
+        <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={254} required autoFocus />
+      </label>
+      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy || !!checkEmail(email)}>Отправить ссылку</button>
+      <p className="small muted center"><Link to="/auth?mode=login" className="link">Назад ко входу</Link></p>
+    </form>
+  );
+}
+
+function UpdateForm() {
+  const navigate = useNavigate();
+  const { setRecovery } = useAuth();
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [busy, setBusy] = useState(false);
+  const sc = passwordScore(pw);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!sc.ok || pw !== pw2 || busy) return;
+    setBusy(true);
+    try { await backend.updatePassword(pw); setRecovery(false); toast('Пароль обновлён', { kind: 'success' }); navigate('/'); }
+    catch (ex) { toast(humanError(ex), { kind: 'error' }); }
+    setBusy(false);
+  };
+  return (
+    <form className="form" onSubmit={submit}>
+      <PasswordInput value={pw} onChange={setPw} autoComplete="new-password" label="Новый пароль" />
+      {pw && <PasswordMeter sc={sc} />}
+      <PasswordInput value={pw2} onChange={setPw2} autoComplete="new-password" label="Повторите пароль" invalid={pw2 && pw2 !== pw} />
+      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={!sc.ok || pw !== pw2 || busy}>Сохранить пароль</button>
+    </form>
+  );
+}
+
+const TITLES = { login: 'Вход', register: 'Создать аккаунт', reset: 'Восстановление пароля', update: 'Новый пароль' };
+
+export default function Auth() {
+  const [params] = useSearchParams();
+  const { user, recovery } = useAuth();
+  const navigate = useNavigate();
+  let mode = TITLES[params.get('mode')] ? params.get('mode') : 'login';
+  if (recovery) mode = 'update';
+  if (!accountsEnabled) {
+    return <div className="auth-page"><div className="card auth-card"><h1>Аккаунты</h1><p className="muted">Сервер аккаунтов ещё не подключён. Пока что прогресс хранится на этом устройстве.</p><Link to="/" className="btn btn-secondary">На главную</Link></div></div>;
+  }
+  if (user && mode !== 'update') return <Navigate to="/profile" replace />;
+  return (
+    <div className="auth-page">
+      <motion.div className="card auth-card" layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+        <Link to="/" className="logo auth-logo"><span className="logo-mark">N</span><span className="logo-text">Neo<b>Deo</b></span></Link>
+        <h1>{TITLES[mode]}</h1>
+        {mode === 'register' && <p className="muted">Бесплатно для всех: синхронизация прогресса, рейтинг и напоминания.</p>}
+        <AnimatePresence mode="wait">
+          <motion.div key={mode} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+            {mode === 'login' && <LoginForm />}
+            {mode === 'register' && <RegisterForm onDone={() => navigate('/')} />}
+            {mode === 'reset' && <ResetForm />}
+            {mode === 'update' && <UpdateForm />}
+          </motion.div>
+        </AnimatePresence>
+      </motion.div>
+    </div>
+  );
+}

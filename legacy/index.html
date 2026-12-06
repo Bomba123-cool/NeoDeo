@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NeoDeo — нидерландский по-русски</title>
+  <meta name="description" content="Учите нидерландский язык с русского: тест на уровень, задания A1–B2, тренировка речи, рейтинг и вызов дня.">
+  <meta name="theme-color" content="#FBF7F0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1526" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='26' fill='%23FF6B1A'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>nl</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="flag-line" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="topbar">
+    <a href="#/" class="logo" aria-label="NeoDeo — на главную">
+      <span class="logo-mark">nl</span>
+      <span class="logo-text">NeoDeo</span>
+    </a>
+    <nav class="nav" aria-label="Основная навигация">
+      <a href="#/" data-nav="learn">Учить</a>
+      <a href="#/challenge" data-nav="challenge">Вызов дня</a>
+      <a href="#/leaders" data-nav="leaders">Рейтинг</a>
+    </nav>
+    <div class="top-right">
+      <span class="xp-chip" title="Опыт">⚡ <b data-xp>0</b></span>
+      <a href="#/profile" id="account" class="account" data-nav="profile" aria-label="Профиль"></a>
+    </div>
+  </header>
+
+  <main id="app" class="fx" aria-live="polite"><div class="boot"><span></span></div></main>
+
+  <footer class="footer">
+    <span>NeoDeo · нидерландский с русского</span>
+    <span>A1 · A2 · B1 · B2</span>
+  </footer>
+
+  <nav class="tabbar" aria-label="Навигация">
+    <a href="#/" data-nav="learn"><span>📚</span>Учить</a>
+    <a href="#/challenge" data-nav="challenge"><span>⚔️</span>Вызов</a>
+    <a href="#/leaders" data-nav="leaders"><span>🏆</span>Рейтинг</a>
+    <a href="#/profile" data-nav="profile"><span>👤</span><b data-nav-label="profile">Войти</b></a>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
