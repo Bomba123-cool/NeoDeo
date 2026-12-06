@@ -4,13 +4,15 @@ import { Avatar } from './Avatar.jsx';
 import { NavLink, Link, useLocation, useMatches, useOutlet, useNavigate } from 'react-router';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
-  House, BookOpen, Repeat2, Puzzle, BookText, Music, Target, Trophy, Settings, Flame, Sparkles, CircleUser,
+  House, BookOpen, Repeat2, Puzzle, BookText, Music, Target, Trophy, Settings, Flame, Sparkles, CircleUser, ChevronDown, Check,
 } from 'lucide-react';
 import { useStore, currentStreak, dueIds, on } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useToasts, toast, dismiss } from '../lib/toast.js';
 import { configureSpeech } from '../lib/speech.js';
 import { ACHIEVEMENTS } from '../data/index.js';
+import { COURSES, COURSE, LANG } from '../data/course.js';
+import { switchLanguage } from '../lib/store.js';
 import { cx } from '../lib/utils.js';
 
 const NAV = [
@@ -19,11 +21,45 @@ const NAV = [
   { to: '/review', label: 'Повторение', icon: Repeat2, badge: 'due' },
   { to: '/grammar', label: 'Грамматика', icon: Puzzle },
   { to: '/texts', label: 'Тексты', icon: BookText },
-  { to: '/music', label: 'Музыка', icon: Music },
+  ...(COURSE.music ? [{ to: '/music', label: 'Музыка', icon: Music }] : []),
   { to: '/challenge', label: 'Вызов дня', icon: Target },
   { to: '/leaders', label: 'Рейтинг', icon: Trophy },
 ];
-const TABS = [NAV[0], NAV[1], NAV[2], NAV[7], { to: '/profile', label: 'Профиль', icon: CircleUser }];
+const TABS = [NAV[0], NAV[1], NAV[2], NAV.find((n) => n.to === '/leaders'), { to: '/profile', label: 'Профиль', icon: CircleUser }];
+
+// Переключатель изучаемого языка
+function LangSwitch({ compact }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (!e.target.closest('.lang-switch')) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div className={cx('lang-switch', compact && 'compact')}>
+      <button type="button" className="lang-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Изучаемый язык">
+        <span className="lang-flag" aria-hidden="true">{COURSE.flag}</span>
+        {!compact && <span>{COURSE.name}</span>}
+        <ChevronDown size={15} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div className="lang-menu" role="menu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }}>
+            {Object.values(COURSES).map((c) => (
+              <button key={c.id} type="button" role="menuitemradio" aria-checked={c.id === LANG} className={cx('lang-opt', c.id === LANG && 'on')} onClick={() => { setOpen(false); switchLanguage(c.id); }}>
+                <span className="lang-flag" aria-hidden="true">{c.flag}</span>{c.name}
+                {c.id === LANG && <Check size={15} />}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 const PAGE = {
   initial: { opacity: 0, y: 10 },
@@ -168,6 +204,7 @@ export function MainLayout() {
     <div className="app">
       <aside className="sidebar">
         <Logo />
+        <LangSwitch />
         <nav className="side-nav" aria-label="Основное меню">
           {NAV.map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('side-link', isActive && 'active')}>
@@ -191,6 +228,7 @@ export function MainLayout() {
 
       <header className="topbar">
         <Logo />
+        <LangSwitch compact />
         <Stats />
         <Link to="/settings" className="icon-btn icon-btn-sm" aria-label="Настройки"><Settings size={18} /></Link>
       </header>

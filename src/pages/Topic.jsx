@@ -13,6 +13,7 @@ import { speak } from '../lib/speech.js';
 import { sfx } from '../lib/sounds.js';
 import { cx, shuffle, pl } from '../lib/utils.js';
 import { useNavigate } from 'react-router';
+import { LANG, COURSE } from '../data/course.js';
 
 export const TOPIC_MODES = [
   { id: 'lesson', icon: GraduationCap, title: 'Урок', desc: 'Смешанная тренировка — лучший старт', main: true },
@@ -20,7 +21,7 @@ export const TOPIC_MODES = [
   { id: 'quiz', icon: ListChecks, title: 'Тест', desc: 'Выберите перевод' },
   { id: 'match', icon: Shuffle, title: 'Пары', desc: 'Соедините слово и перевод' },
   { id: 'listen', icon: Headphones, title: 'На слух', desc: 'Узнайте слово по звучанию' },
-  { id: 'write', icon: PenLine, title: 'Письмо', desc: 'Напишите по-нидерландски' },
+  { id: 'write', icon: PenLine, title: 'Письмо', desc: `Напишите ${COURSE.adv}` },
   { id: 'speak', icon: Mic, title: 'Произношение', desc: 'Повторите вслух' },
 ];
 
@@ -34,7 +35,7 @@ export default function Topic() {
     <div>
       <PageHeader
         back={`/learn?level=${t.level}`}
-        eyebrow={<><LevelBadge level={t.level} /> <span lang="nl">{t.nl}</span></>}
+        eyebrow={<><LevelBadge level={t.level} /> <span lang={LANG}>{t.nl}</span></>}
         title={<><span className="title-emoji">{t.icon}</span> {t.title}</>}
         subtitle={`${pl(t.words.length, 'слово', 'слова', 'слов')} · выучено ${known}`}
       />
@@ -64,7 +65,7 @@ export default function Topic() {
                 <Nl text={w.nl} />
                 {w.tr && s.settings.translit && <span className="translit">[{w.tr}]</span>}
               </div>
-              <div className="word-ru">{w.ru}</div>
+              <div className="word-ru">{w.img && <span className="word-pic" aria-hidden="true">{w.img}</span>}{w.ru}</div>
               {on && <span className={`strength s${st}`} title={['', 'Недавно выучено', 'Закрепляется', 'Прочно в памяти'][st]}><i /><i /><i /></span>}
               <button type="button" className={cx('check-btn', on && 'on')} onClick={() => setKnown(w.id, !on)} aria-pressed={on} aria-label={on ? 'Отметить как невыученное' : 'Я знаю это слово'}>
                 <Check size={16} />
@@ -154,7 +155,7 @@ function Cards({ topic }) {
       <div className="session-body">
         <div className="row center">
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setReverse((r) => !r); setFlip(false); }}>
-            {reverse ? 'Русский → нидерландский' : 'Нидерландский → русский'}
+            {reverse ? `Русский → ${COURSE.acc}` : `${COURSE.name} → русский`}
           </button>
         </div>
         <AnimatePresence mode="wait" custom={dir}>
@@ -168,11 +169,15 @@ function Cards({ topic }) {
           >
             <button type="button" className={cx('flash', flip && 'flipped')} onClick={flipCard} aria-label="Перевернуть карточку">
               <span className="flash-face flash-front">
+                {w.img && <span className="flash-pic" aria-hidden="true">{w.img}</span>}
                 {front}
                 {!reverse && w.tr && <span className="translit">[{w.tr}]</span>}
                 <span className="flash-hint">Нажмите, чтобы перевернуть</span>
               </span>
-              <span className="flash-face flash-back">{back}</span>
+              <span className="flash-face flash-back">
+                {w.img && <span className="flash-pic" aria-hidden="true">{w.img}</span>}
+                {back}
+              </span>
             </button>
           </motion.div>
         </AnimatePresence>

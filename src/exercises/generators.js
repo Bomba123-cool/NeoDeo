@@ -2,6 +2,7 @@
 import { WORDS, WORD, SENTENCES, GAPS, LEVEL_IDS, wordsOf } from '../data/index.js';
 import { pickFresh, getState } from '../lib/store.js';
 import { shuffle, sample } from '../lib/utils.js';
+import { COURSE } from '../data/course.js';
 
 let seq = 0;
 const uid = (s) => `${s}#${++seq}`;
@@ -34,7 +35,7 @@ export function wordChoice(w, dir = 'nl2ru', rnd = Math.random) {
     };
   }
   return {
-    uid: uid(w.id), kind: 'choice', wordId: w.id, title: 'Как это по-нидерландски?',
+    uid: uid(w.id), kind: 'choice', wordId: w.id, title: `Как это ${COURSE.adv}?`,
     prompt: { text: w.ru, lang: 'ru' },
     options: shuffle([w.nl, ...distractors(w, 'nl', 3, rnd)], rnd), answer: w.nl, optLang: 'nl',
   };
@@ -45,7 +46,7 @@ export const wordListen = (w) => ({
   options: shuffle([w.ru, ...distractors(w, 'ru', 3)]), answer: w.ru, optLang: 'ru',
 });
 export const wordType = (w) => ({
-  uid: uid(w.id), kind: 'type', wordId: w.id, title: 'Напишите по-нидерландски',
+  uid: uid(w.id), kind: 'type', wordId: w.id, title: `Напишите ${COURSE.adv}`,
   prompt: { text: w.ru, lang: 'ru', sub: /^(de|het) /.test(w.nl) ? 'Вместе с артиклем de или het' : null },
   answers: [w.nl, w.nl.replace(/[.!?]$/, '')],
 });
@@ -100,7 +101,7 @@ export const dictationItems = (level) =>
   }));
 export const translateItems = (level) =>
   pickFresh(`tr:${level}`, SENTENCES[level], Math.min(6, sessionLen())).map((s) => ({
-    uid: uid(s.id), kind: 'type', title: 'Переведите на нидерландский',
+    uid: uid(s.id), kind: 'type', title: `Переведите на ${COURSE.acc}`,
     prompt: { text: s.ru, lang: 'ru' }, answers: sentenceAnswers(s), loose: true, placeholder: 'Перевод…',
   }));
 export const speakSentenceItems = (level) =>

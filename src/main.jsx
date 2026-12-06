@@ -23,6 +23,9 @@ import Auth from './pages/Auth.jsx';
 import Admin from './pages/Admin.jsx';
 import Onboarding from './pages/Onboarding.jsx';
 import { Unsubscribe, Privacy, NotFound } from './pages/Misc.jsx';
+import { COURSE } from './data/course.js';
+
+document.title = `NeoDeo — ${COURSE.acc} по-русски`;
 
 // Защита от встраивания сайта в чужие страницы (clickjacking):
 // GitHub Pages не умеет отдавать заголовок X-Frame-Options

@@ -1,21 +1,20 @@
-// Единая точка доступа к учебному контенту
-import { A1 } from './a1.js';
-import { LEVELS, TOPICS_MORE, SENTENCES as S_BASE, GAPS, PLACEMENT, PLACEMENT_PASS } from './levels.js';
-import { TOPICS_EXTRA, SENTENCES_EXTRA } from './extra.js';
-import { TOPICS_VOCAB } from './vocab.js';
-import { GRAMMAR } from './grammar.js';
-import { TEXTS } from './texts.js';
+// Единая точка доступа к учебному контенту выбранного языка.
+// Курс подгружается отдельным файлом, поэтому второй язык не утяжеляет сайт.
+import { LANG } from './course.js';
+import { pictureFor } from './pictures.js';
+
+const C = LANG === 'en' ? await import('./en/index.js') : await import('./nl.js');
+const { LEVELS, GAPS, PLACEMENT, PLACEMENT_PASS, GRAMMAR, TEXTS } = C;
 
 export { LEVELS, GAPS, PLACEMENT, PLACEMENT_PASS, GRAMMAR, TEXTS };
 export const LEVEL_IDS = LEVELS.map((l) => l.id);
 
-// Порядок тем внутри уровня: сначала базовые, затем новые
-const raw = [...A1.map((t) => ({ ...t, level: 'A1' })), ...TOPICS_MORE, ...TOPICS_EXTRA, ...TOPICS_VOCAB];
+// Темы по уровням; внутри уровня — в порядке файлов
 const order = LEVEL_IDS;
-export const TOPICS = raw
+export const TOPICS = C.TOPICS_RAW
   .map((t) => ({
     ...t,
-    words: t.words.map(([nl, ru, tr = ''], i) => ({ id: `${t.id}:${i}`, nl, ru, tr, topic: t.id, level: t.level })),
+    words: t.words.map(([nl, ru, tr = ''], i) => ({ id: `${t.id}:${i}`, nl, ru, tr, img: pictureFor(ru), topic: t.id, level: t.level })),
   }))
   .sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level));
 
@@ -27,7 +26,7 @@ export const levelInfo = (id) => LEVELS.find((l) => l.id === id);
 export const wordsOf = (level) => WORDS.filter((w) => w.level === level);
 
 export const SENTENCES = Object.fromEntries(
-  LEVEL_IDS.map((l) => [l, [...S_BASE[l], ...(SENTENCES_EXTRA[l] || [])].map(([nl, ru, ...alts]) => ({ id: nl, nl, ru, alts }))]),
+  LEVEL_IDS.map((l) => [l, (C.SENTENCES_RAW[l] || []).map(([nl, ru, ...alts]) => ({ id: nl, nl, ru, alts }))]),
 );
 
 export const GRAMMAR_BY_ID = Object.fromEntries(GRAMMAR.map((g) => [g.id, g]));
@@ -77,10 +76,10 @@ export const ACHIEVEMENTS = [
 ];
 
 export const GOALS = [
-  { id: 'move', icon: '🏡', title: 'Переезд', desc: 'Жить в Нидерландах или Бельгии' },
+  { id: 'move', icon: '🏡', title: 'Переезд', desc: LANG === 'en' ? 'Жить и работать за границей' : 'Жить в Нидерландах или Бельгии' },
   { id: 'work', icon: '💼', title: 'Работа', desc: 'Найти работу или общаться с коллегами' },
   { id: 'study', icon: '🎓', title: 'Учёба', desc: 'Учиться в вузе или на курсах' },
-  { id: 'exam', icon: '📝', title: 'Экзамен', desc: 'Inburgering, NT2 или CNaVT' },
+  { id: 'exam', icon: '📝', title: 'Экзамен', desc: LANG === 'en' ? 'IELTS, TOEFL, Cambridge или ЕГЭ' : 'Inburgering, NT2 или CNaVT' },
   { id: 'travel', icon: '✈️', title: 'Путешествия', desc: 'Свободно чувствовать себя в поездках' },
   { id: 'family', icon: '❤️', title: 'Семья и друзья', desc: 'Говорить с близкими на их языке' },
   { id: 'fun', icon: '🧠', title: 'Для себя', desc: 'Тренировать мозг и узнавать новое' },

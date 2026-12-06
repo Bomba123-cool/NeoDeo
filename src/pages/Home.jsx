@@ -8,6 +8,7 @@ import { Ring, Bar, LevelBadge } from '../components/ui.jsx';
 import { TOPICS, topicsOf, grammarOf, textsOf, levelInfo, ACHIEVEMENTS, WORDS } from '../data/index.js';
 import { greeting, pl, plural, addDays, today, cx } from '../lib/utils.js';
 import { accountsEnabled } from '../lib/backend.js';
+import { LANG, COURSE } from '../data/course.js';
 
 const stagger = { animate: { transition: { staggerChildren: 0.05 } } };
 const rise = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.2, 0.7, 0.2, 1] } } };
@@ -66,7 +67,7 @@ export default function Home() {
     <motion.div className="home" variants={stagger} initial="initial" animate="animate">
       <motion.section variants={rise} className="hero">
         <div>
-          <p className="eyebrow" lang="nl">{nlHi}{name ? `, ${name}` : ''}!</p>
+          <p className="eyebrow" lang={LANG}>{nlHi}{name ? `, ${name}` : ''}!</p>
           <h1>{ruHi}{name ? `, ${name}` : ''}. <span className="muted">Готовы к новым словам?</span></h1>
         </div>
         {!s.profile.level && (
@@ -141,11 +142,11 @@ export default function Home() {
           <b>Тексты и диалоги</b>
           <span className="muted small">Чтение с озвучкой и вопросами</span>
         </Link>
-        <Link to="/music" className="tile">
+        {COURSE.music && <Link to="/music" className="tile">
           <span className="tile-icon t-pink"><Music size={22} /></span>
           <b>Музыка</b>
           <span className="muted small">Хиты на нидерландском: слушаем и разбираем слова</span>
-        </Link>
+        </Link>}
       </motion.div>
 
       {accountsEnabled && !user && (
@@ -184,7 +185,7 @@ export function TopicCard({ t, s }) {
       <span className="topic-emoji">{t.icon}</span>
       <span className="topic-text">
         <b>{t.title}</b>
-        <span className="muted small" lang="nl">{t.nl}</span>
+        <span className="muted small" lang={LANG}>{t.nl}</span>
       </span>
       <Ring value={p} size={38} stroke={4}>{p >= 1 ? '✓' : null}</Ring>
     </Link>

@@ -1,6 +1,27 @@
 // Проверка учебного контента: структура, уникальность, корректность вариантов ответа.
 // Запуск: npm run test:content
-import { TOPICS, WORDS, SENTENCES, GAPS, PLACEMENT, GRAMMAR, TEXTS, LEVEL_IDS, ACHIEVEMENTS, GOALS } from '../src/data/index.js';
+// Проверяет оба курса: каждый — в отдельном процессе, потому что язык выбирается
+// один раз при загрузке модулей (src/data/course.js читает localStorage).
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const LANGS = ['nl', 'en'];
+const only = process.env.NEODEO_LANG;
+if (!only) {
+  let failed = false;
+  for (const l of LANGS) {
+    console.log(`\n===== Курс: ${l} =====`);
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { stdio: 'inherit', env: { ...process.env, NEODEO_LANG: l } });
+    if (r.status !== 0) failed = true;
+  }
+  process.exit(failed ? 1 : 0);
+}
+if (!LANGS.includes(only)) { console.error(`Неизвестный язык ${only}`); process.exit(1); }
+const mem = { 'neodeo:lang': only };
+globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+
+const { TOPICS, WORDS, SENTENCES, GAPS, PLACEMENT, GRAMMAR, TEXTS, LEVEL_IDS, ACHIEVEMENTS, GOALS } = await import('../src/data/index.js');
+const { SONGS } = only === 'nl' ? await import('../src/data/songs.js') : { SONGS: [] };
 
 const errors = [];
 const warn = [];
@@ -118,6 +139,18 @@ for (const d of dupes(GOALS.map((g) => g.id))) err('цели', `повтор id 
 // Цели должны совпадать со списком, разрешённым в базе данных
 const DB_GOALS = ['move', 'work', 'study', 'exam', 'travel', 'family', 'fun'];
 if (JSON.stringify(GOALS.map((g) => g.id).sort()) !== JSON.stringify([...DB_GOALS].sort())) err('цели', 'не совпадают со списком в миграции SQL');
+
+// ---------- Песни (только нидерландский курс) ----------
+for (const d of dupes(SONGS.map((x) => x.id))) err('песни', `повтор id «${d}»`);
+for (const x of SONGS) {
+  if (!LEVEL_IDS.includes(x.level)) err(`песня ${x.id}`, `неизвестный уровень ${x.level}`);
+  if (!/^[\w-]{11}$/.test(x.yt || '')) err(`песня ${x.id}`, 'неверный id видео YouTube');
+  if (!/^https:\/\//.test(x.lyrics || '')) err(`песня ${x.id}`, 'ссылка на текст должна быть https');
+  if (!str(x.title) || !str(x.artist) || !str(x.about) || !str(x.theme)) err(`песня ${x.id}`, 'нет названия, исполнителя, темы или описания');
+  if ((x.words || []).length < 8) err(`песня ${x.id}`, 'мало слов для разбора');
+  for (const d of dupes((x.words || []).map((w) => norm(w[0])))) err(`песня ${x.id}`, `слово «${d}» повторяется`);
+  for (const w of x.words || []) if (!str(w[0]) || !str(w[1])) err(`песня ${x.id}`, 'пустое слово или перевод');
+}
 
 // ---------- Итог ----------
 const count = {

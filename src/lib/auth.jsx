@@ -7,6 +7,7 @@ import {
 } from './store.js';
 import { toast } from './toast.js';
 import { debounce } from './utils.js';
+import { LANG } from '../data/course.js';
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -41,8 +42,10 @@ export function AuthProvider({ children }) {
       mergeProgress(p.progress);
       const remoteSettings = cleanSettings(p.settings);
       if (Object.keys(remoteSettings).length) updateSettings(remoteSettings);
+      // Уровень на сервере относится к тому языку, который был активен при последней синхронизации
+      const sameLang = (p.progress?.lang || 'nl') === LANG;
       updateProfile({
-        goals: p.goals, level: LEVELS.includes(p.level) ? p.level : local.profile.level, dailyGoal: p.dailyGoal,
+        goals: p.goals, level: sameLang && LEVELS.includes(p.level) ? p.level : getState().profile.level || local.profile.level, dailyGoal: p.dailyGoal,
         studyDays: p.studyDays, reminderHour: p.reminderHour, emailReminders: p.emailReminders, timezone: p.timezone,
       });
       // Опыт гостя переносим в новый аккаунт (сервер ограничит сумму)

@@ -908,3 +908,28 @@ td[lang='nl'] { font-weight: 600; }
 .song-word-main { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; background: none; border: 0; padding: 2px 0; color: inherit; font: inherit; cursor: pointer; }
 .song-word-main .muted { font-size: 0.9rem; }
 .song-word-note { grid-column: 1 / -1; margin: 4px 0 2px; font-size: 0.9rem; line-height: 1.5; color: var(--text-2, var(--muted)); overflow: hidden; }
+
+/* ---------- Переключатель языка ---------- */
+.lang-switch { position: relative; margin: -8px 0 10px; }
+.lang-switch.compact { margin: 0; }
+.lang-btn { display: inline-flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-weight: 600; font-size: 0.92rem; cursor: pointer; }
+.lang-btn:hover { border-color: var(--line-2); color: var(--ink); }
+.lang-btn svg { margin-left: auto; color: var(--muted); }
+.compact .lang-btn { width: auto; min-height: 34px; padding: 0 8px; gap: 4px; }
+.compact .lang-btn svg { margin-left: 0; }
+.lang-flag { font-size: 1.15rem; line-height: 1; }
+.lang-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 210px; padding: 6px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 2px; }
+.compact .lang-menu { left: auto; right: 0; }
+.lang-opt { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; font-weight: 560; text-align: left; cursor: pointer; }
+.lang-opt:hover { background: var(--bg-2); }
+.lang-opt.on { color: var(--accent); }
+.lang-opt svg { margin-left: auto; }
+.onb-lang-q { margin: 18px 0 6px; font-size: 1.15rem; }
+.onb-langs { display: grid; gap: 10px; width: min(420px, 100%); }
+.onb-lang { display: flex; align-items: center; gap: 14px; text-align: left; }
+.onb-lang > svg { margin-left: auto; color: var(--muted); }
+.onb-lang-flag { font-size: 2rem; line-height: 1; }
+
+/* ---------- Картинки к словам ---------- */
+.flash-pic { font-size: clamp(3.2rem, 2.4rem + 4vw, 4.6rem); line-height: 1; font-weight: 400; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.12)); }
+.word-pic { margin-right: 8px; font-size: 1.15em; }

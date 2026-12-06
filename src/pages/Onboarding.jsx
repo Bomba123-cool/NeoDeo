@@ -1,15 +1,16 @@
 // Первый запуск: цели, уровень, ритм занятий, напоминания и аккаунт
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Sprout, GraduationCap, ListChecks, Bell, Mail, Check } from 'lucide-react';
-import { GOALS, DAILY_GOALS, LEVELS } from '../data/index.js';
+import { GOALS, DAILY_GOALS, LEVELS, WORDS, GRAMMAR } from '../data/index.js';
 import { useStore, updateProfile, setOnboarded } from '../lib/store.js';
 import { accountsEnabled, emailReady } from '../lib/backend.js';
 import { useAuth } from '../lib/auth.jsx';
 import { RegisterForm } from './Auth.jsx';
 import { Switch, LevelBadge } from '../components/ui.jsx';
 import { cx, userTimezone } from '../lib/utils.js';
+import { COURSE, COURSES, LANG, saveLang } from '../data/course.js';
 
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const HOURS = [7, 8, 9, 12, 13, 17, 18, 19, 20, 21, 22];
@@ -18,7 +19,9 @@ export default function Onboarding() {
   const navigate = useNavigate();
   const p = useStore((s) => s.profile);
   const { user } = useAuth();
-  const [step, setStep] = useState(0);
+  const [params] = useSearchParams();
+  // После выбора другого языка страница перезагружается и продолжает со следующего шага
+  const [step, setStep] = useState(() => (params.get('lang') === LANG ? 1 : 0));
   const [dir, setDir] = useState(1);
   const [start, setStart] = useState(p.level ? 'pick' : null); // zero | test | pick
   // Список шагов фиксируем при открытии: после регистрации он не должен «прыгать»
@@ -34,6 +37,12 @@ export default function Onboarding() {
   };
   const canNext = id === 'goals' ? p.goals.length > 0 : id === 'level' ? !!start && (start !== 'pick' || !!p.level) : id === 'rhythm' ? p.studyDays.length > 0 : true;
   const isLast = step === steps.length - 1;
+  const pickLang = (lang) => {
+    saveLang(lang);
+    if (lang === LANG) { go(1); return; }
+    window.location.hash = `#/welcome?lang=${lang}`;
+    window.location.reload();
+  };
 
   return (
     <div className="onb">
@@ -58,19 +67,28 @@ export default function Onboarding() {
             {id === 'welcome' && (
               <div className="onb-welcome">
                 <motion.div className="onb-logo" initial={{ scale: 0.6, rotate: -12, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>N</motion.div>
-                <h1>Нидерландский — <span className="accent-text">с нуля до B2</span></h1>
-                <p className="lead muted">Слова, грамматика на русском, живые тексты, произношение и умное повторение. Бесплатно.</p>
+                <h1>Языки — <span className="accent-text">с нуля до B2</span></h1>
+                <p className="lead muted">Слова с картинками, грамматика на русском, живые тексты, произношение и умное повторение. Бесплатно.</p>
                 <div className="onb-features">
-                  <span>📚 400+ слов</span><span>🧩 16 уроков грамматики</span><span>🎧 Аудирование и речь</span><span>🔁 Интервальное повторение</span>
+                  <span>📚 {Math.floor(WORDS.length / 100) * 100}+ слов</span><span>🧩 {GRAMMAR.length} уроков грамматики</span><span>🎧 Аудирование и речь</span><span>🔁 Интервальное повторение</span>
                 </div>
-                <button type="button" className="btn btn-primary btn-lg" onClick={() => go(1)}>Начать <ArrowRight size={18} /></button>
+                <h2 className="onb-lang-q">Какой язык будем учить?</h2>
+                <div className="onb-langs">
+                  {Object.values(COURSES).map((c) => (
+                    <motion.button key={c.id} type="button" whileTap={{ scale: 0.97 }} className="choice-card onb-lang" onClick={() => pickLang(c.id)}>
+                      <span className="onb-lang-flag" aria-hidden="true">{c.flag}</span>
+                      <span><b>{c.name}</b><span className="muted small block">с нуля до B2, на русском</span></span>
+                      <ArrowRight size={18} />
+                    </motion.button>
+                  ))}
+                </div>
                 {accountsEnabled && <p className="small muted">Уже есть аккаунт? <Link to="/auth?mode=login" className="link" onClick={() => setOnboarded(true)}>Войти</Link></p>}
               </div>
             )}
 
             {id === 'goals' && (
               <>
-                <h2>Зачем вы учите нидерландский?</h2>
+                <h2>Зачем вы учите {COURSE.acc}?</h2>
                 <p className="muted">Можно выбрать несколько — подберём подходящие темы.</p>
                 <div className="choice-grid">
                   {GOALS.map((g) => {

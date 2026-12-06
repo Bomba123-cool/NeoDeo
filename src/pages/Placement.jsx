@@ -10,6 +10,7 @@ import { SessionTop } from '../exercises/Session.jsx';
 import { Confetti, LevelBadge } from '../components/ui.jsx';
 import { shuffle, wait, cx } from '../lib/utils.js';
 import { sfx } from '../lib/sounds.js';
+import { COURSE } from '../data/course.js';
 
 const qKey = (s) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -33,7 +34,7 @@ function block(level) {
     const wrong = shuffle(others).slice(0, 3).map((o) => (toRu ? o.ru : o.nl));
     return toRu
       ? { q: `Переведите на русский: «${w.nl}»`, a: w.ru, opts: [w.ru, ...wrong], optLang: 'ru' }
-      : { q: `Переведите на нидерландский: «${w.ru}»`, a: w.nl, opts: [w.nl, ...wrong], optLang: 'nl' };
+      : { q: `Переведите на ${COURSE.acc}: «${w.ru}»`, a: w.nl, opts: [w.nl, ...wrong], optLang: 'nl' };
   });
   return shuffle([...grammar, ...words]).map((x, i) => ({
     uid: `${level}:${i}:${x.q}`, kind: 'choice',

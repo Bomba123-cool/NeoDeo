@@ -5,12 +5,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Volume2, Snail, X } from 'lucide-react';
 import { speak, canSpeak } from '../lib/speech.js';
 import { splitArticle, cx } from '../lib/utils.js';
+import { LANG } from '../data/course.js';
 
 // Слово с подсвеченным артиклем: de — синий, het — оранжевый
 export function Nl({ text, className }) {
   const { art, rest } = splitArticle(text);
   return (
-    <span className={cx('nl', className)} lang="nl">
+    <span className={cx('nl', className)} lang={LANG}>
       {art && <span className={`art art-${art}`}>{art}</span>}
       {art && ' '}
       {rest}

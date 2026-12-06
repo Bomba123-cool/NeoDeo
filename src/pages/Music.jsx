@@ -9,8 +9,13 @@ import { PageHeader, SpeakButton, LevelBadge, Nl } from '../components/ui.jsx';
 import { Session } from '../exercises/Session.jsx';
 import { songItems } from '../exercises/generators.js';
 import { cx } from '../lib/utils.js';
+import { LANG, COURSE } from '../data/course.js';
 
 export function MusicList() {
+  if (!COURSE.music) return <Navigate to="/" replace />;
+  return <MusicListInner />;
+}
+function MusicListInner() {
   const done = useStore((s) => s.done);
   const passed = SONGS.filter((s) => done[`song:${s.id}`]).length;
   return (
@@ -24,7 +29,7 @@ export function MusicList() {
           <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03, duration: 0.22 }}>
             <Link to={`/music/${s.id}`} className={cx('text-card song-card', done[`song:${s.id}`] && 'done')}>
               <span className="text-emoji">{s.icon}</span>
-              <b lang="nl">{s.title}</b>
+              <b lang={LANG}>{s.title}</b>
               <span className="muted small">{s.artist} · {s.year}</span>
               <span className="tag"><LevelBadge level={s.level} /> {s.words.length} слов{done[`song:${s.id}`] ? ' · пройдено' : ''}</span>
             </Link>
@@ -53,7 +58,7 @@ function Step({ n, title, open, children }) {
 
 export function SongPage() {
   const { id } = useParams();
-  const song = SONG_BY_ID[id];
+  const song = COURSE.music ? SONG_BY_ID[id] : null;
   const heardSaved = useStore((s) => !!s.done[`heard:${id}`]);
   const passed = useStore((s) => !!s.done[`song:${id}`]);
   const [heardNow, setHeardNow] = useState(false);
@@ -67,7 +72,7 @@ export function SongPage() {
       <PageHeader
         back="/music"
         eyebrow={<><LevelBadge level={song.level} /> Песня · {song.year}</>}
-        title={<><span className="title-emoji">{song.icon}</span> <span lang="nl">{song.title}</span></>}
+        title={<><span className="title-emoji">{song.icon}</span> <span lang={LANG}>{song.title}</span></>}
         subtitle={song.artist}
       />
 
@@ -133,7 +138,7 @@ export function SongPage() {
 
 export function SongPractice() {
   const { id } = useParams();
-  const song = SONG_BY_ID[id];
+  const song = COURSE.music ? SONG_BY_ID[id] : null;
   if (!song) return <Navigate to="/music" replace />;
   return (
     <Session

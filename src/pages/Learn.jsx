@@ -7,6 +7,7 @@ import { LEVELS, LEVEL_IDS, topicsOf, grammarOf, textsOf, levelInfo, SENTENCES, 
 import { PageHeader, Segmented, LevelBadge } from '../components/ui.jsx';
 import { TopicCard } from './Home.jsx';
 import { cx } from '../lib/utils.js';
+import { LANG } from '../data/course.js';
 
 export const LEVEL_MODES = [
   { id: 'build', icon: Shuffle, title: 'Составь предложение', desc: 'Соберите фразу из слов' },
@@ -62,7 +63,7 @@ export default function Learn() {
               <Link key={t.id} to={`/texts/${t.id}`} className={cx('text-card', s.done[`text:${t.id}`] && 'done')}>
                 <span className="text-emoji">{t.icon}</span>
                 <b>{t.title}</b>
-                <span className="muted small" lang="nl">{t.nl}</span>
+                <span className="muted small" lang={LANG}>{t.nl}</span>
                 <span className="tag">{t.kind === 'dialog' ? 'Диалог' : 'Текст'}{s.done[`text:${t.id}`] ? ' · прочитан' : ''}</span>
               </Link>
             ))}

@@ -8,6 +8,7 @@ import { PageHeader, Segmented, Rich, SpeakButton, LevelBadge } from '../compone
 import { Session } from '../exercises/Session.jsx';
 import { grammarItems } from '../exercises/generators.js';
 import { cx } from '../lib/utils.js';
+import { LANG } from '../data/course.js';
 
 export function GrammarList() {
   const [params, setParams] = useSearchParams();
@@ -59,7 +60,7 @@ export function GrammarLesson() {
             <div className="table-wrap">
               <table>
                 <thead><tr>{sec.table.head.map((h, j) => <th key={j}>{h}</th>)}</tr></thead>
-                <tbody>{sec.table.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k} lang={k > 0 ? 'nl' : undefined}>{c}</td>)}</tr>)}</tbody>
+                <tbody>{sec.table.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k} lang={k > 0 ? LANG : undefined}>{c}</td>)}</tr>)}</tbody>
               </table>
             </div>
           )}
@@ -68,7 +69,7 @@ export function GrammarLesson() {
               {sec.ex.map(([nl, ru]) => (
                 <li key={nl}>
                   <SpeakButton text={nl.replace(/→.*$/, '').replace(/…/g, '')} size="sm" />
-                  <span><span className="nl" lang="nl">{nl}</span><span className="muted block small">{ru}</span></span>
+                  <span><span className="nl" lang={LANG}>{nl}</span><span className="muted block small">{ru}</span></span>
                 </li>
               ))}
             </ul>

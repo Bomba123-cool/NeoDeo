@@ -1,4 +1,8 @@
 // Озвучка (speechSynthesis), распознавание речи и запись своего голоса
+import { COURSE } from '../data/course.js';
+
+const BCP = COURSE.speech;                 // nl-NL или en-GB
+const PREFIX = BCP.slice(0, 2);
 
 const hasTTS = typeof window !== 'undefined' && 'speechSynthesis' in window;
 let voices = [];
@@ -6,7 +10,7 @@ const listeners = new Set();
 
 function loadVoices() {
   if (!hasTTS) return;
-  voices = speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().replace('_', '-').startsWith('nl'));
+  voices = speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().replace('_', '-').startsWith(PREFIX));
   listeners.forEach((fn) => fn(voices));
 }
 if (hasTTS) {
@@ -30,7 +34,7 @@ function pickVoice() {
     const v = voices.find((x) => x.voiceURI === conf.voice);
     if (v) return v;
   }
-  return voices.find((v) => v.lang === 'nl-NL') || voices.find((v) => v.lang?.startsWith('nl')) || voices[0] || null;
+  return voices.find((v) => v.lang?.replace('_', '-') === BCP) || voices.find((v) => /en-US/.test(v.lang) && PREFIX === 'en') || voices[0] || null;
 }
 
 export function speak(text, { rate, slow = false } = {}) {
@@ -38,7 +42,7 @@ export function speak(text, { rate, slow = false } = {}) {
     if (!hasTTS || !text) return resolve(false);
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'nl-NL';
+    u.lang = BCP;
     const v = pickVoice();
     if (v) u.voice = v;
     u.rate = rate ?? (slow ? Math.max(0.5, conf.rate - 0.3) : conf.rate);
@@ -61,7 +65,7 @@ export function recognize({ onInterim } = {}) {
   let rec;
   const promise = new Promise((resolve, reject) => {
     rec = new SR();
-    rec.lang = 'nl-NL';
+    rec.lang = BCP;
     rec.interimResults = true;
     rec.maxAlternatives = 4;
     rec.continuous = false;

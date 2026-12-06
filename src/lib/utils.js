@@ -1,4 +1,5 @@
 // Общие утилиты без зависимостей от React
+import { COURSE } from '../data/course.js';
 
 export function shuffle(arr, rnd = Math.random) {
   const a = arr.slice();
@@ -112,8 +113,10 @@ export function splitArticle(nl) {
 
 export const stripArticle = (nl) => nl.replace(/^(de|het|een)\s+/i, '');
 
-export const greeting = (h = new Date().getHours()) =>
-  h < 5 ? ['Goedenacht', 'Доброй ночи'] : h < 12 ? ['Goedemorgen', 'Доброе утро'] : h < 18 ? ['Goedemiddag', 'Добрый день'] : ['Goedenavond', 'Добрый вечер'];
+export const greeting = (h = new Date().getHours()) => {
+  const [night, morning, day, evening] = COURSE.greeting;
+  return h < 5 ? [night, 'Доброй ночи'] : h < 12 ? [morning, 'Доброе утро'] : h < 18 ? [day, 'Добрый день'] : [evening, 'Добрый вечер'];
+};
 
 export function debounce(fn, ms) {
   let t;

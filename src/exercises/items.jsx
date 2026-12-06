@@ -6,6 +6,7 @@ import { Nl, SpeakButton } from '../components/ui.jsx';
 import { speak, stopSpeaking, canSpeak, canRecognize, canRecord, recognize, bestMatch, compareSpeech, SR_ERRORS, startRecording } from '../lib/speech.js';
 import { checkTyped, normalize, shuffle, cx } from '../lib/utils.js';
 import { getState, bumpStat } from '../lib/store.js';
+import { LANG, COURSE } from '../data/course.js';
 
 const autoplay = () => getState().settings.autoplay;
 
@@ -43,7 +44,7 @@ export function Prompt({ prompt, filled, revealed }) {
         <SpeakButton text={say} slow size="md" />
         <AnimatePresence>
           {revealed && (
-            <motion.p className="prompt-reveal" lang="nl" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>{say}</motion.p>
+            <motion.p className="prompt-reveal" lang={LANG} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>{say}</motion.p>
           )}
         </AnimatePresence>
         {!canSpeak && <p className="muted small">Браузер не поддерживает озвучку — включите голоса в системе или откройте сайт в Chrome/Safari.</p>}
@@ -54,7 +55,7 @@ export function Prompt({ prompt, filled, revealed }) {
   if (gap) {
     const [a, b] = text.split('___');
     body = (
-      <span lang="nl">
+      <span lang={LANG}>
         {a}<span className={cx('gap', filled && 'gap-filled')}>{filled || '     '}</span>{b}
       </span>
     );
@@ -143,8 +144,8 @@ export function TypeItem({ item, onAnswer, locked }) {
           value={val}
           onChange={(e) => setVal(e.target.value)}
           disabled={!!res || locked}
-          placeholder={item.placeholder || (item.answerLang === 'ru' ? 'Ответ по-русски' : 'Напишите по-нидерландски')}
-          lang={item.answerLang === 'ru' ? 'ru' : 'nl'}
+          placeholder={item.placeholder || (item.answerLang === 'ru' ? 'Ответ по-русски' : `Напишите ${COURSE.adv}`)}
+          lang={item.answerLang === 'ru' ? 'ru' : LANG}
           autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
           maxLength={200}
           aria-label="Ваш ответ"
@@ -203,7 +204,7 @@ export function OrderItem({ item, onAnswer, locked }) {
       </div>
       <div className="build-pool">
         {pool.map((x) => (
-          <motion.button layout key={x.i} type="button" className="chip-word" onClick={() => move(x, true)} lang="nl" transition={{ duration: 0.15 }}>{x.t}</motion.button>
+          <motion.button layout key={x.i} type="button" className="chip-word" onClick={() => move(x, true)} lang={LANG} transition={{ duration: 0.15 }}>{x.t}</motion.button>
         ))}
       </div>
       {!res && (
@@ -317,7 +318,7 @@ export function SpeakItem({ item, onAnswer, locked }) {
       <div className="prompt">
         <div className="prompt-text is-nl long">
           {result ? (
-            <span lang="nl">{result.words.map((w, i) => <span key={i} className={result.hit.has(i) ? 'w-hit' : 'w-miss'}>{w} </span>)}</span>
+            <span lang={LANG}>{result.words.map((w, i) => <span key={i} className={result.hit.has(i) ? 'w-hit' : 'w-miss'}>{w} </span>)}</span>
           ) : <Nl text={item.nl} />}
         </div>
         {item.tr && getState().settings.translit && <div className="translit">[{item.tr}]</div>}
@@ -342,7 +343,7 @@ export function SpeakItem({ item, onAnswer, locked }) {
             </button>
             <p className="speak-status" aria-live="polite">
               {st === 'listening' ? (interim ? `«${interim}»` : 'Слушаю… произнесите фразу')
-                : st === 'result' ? <>Вы сказали: <b lang="nl">«{result.heard}»</b> — <b>{result.pct}%</b></>
+                : st === 'result' ? <>Вы сказали: <b lang={LANG}>«{result.heard}»</b> — <b>{result.pct}%</b></>
                 : st === 'error' ? error
                 : 'Нажмите на микрофон и произнесите фразу'}
             </p>

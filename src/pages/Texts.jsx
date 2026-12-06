@@ -10,6 +10,7 @@ import { Session } from '../exercises/Session.jsx';
 import { textItems } from '../exercises/generators.js';
 import { speak, stopSpeaking, canSpeak } from '../lib/speech.js';
 import { cx } from '../lib/utils.js';
+import { LANG } from '../data/course.js';
 
 export function TextList() {
   const [params, setParams] = useSearchParams();
@@ -25,7 +26,7 @@ export function TextList() {
           <Link key={t.id} to={`/texts/${t.id}`} className={cx('text-card', done[`text:${t.id}`] && 'done')}>
             <span className="text-emoji">{t.icon}</span>
             <b>{t.title}</b>
-            <span className="muted small" lang="nl">{t.nl}</span>
+            <span className="muted small" lang={LANG}>{t.nl}</span>
             <span className="tag">{t.kind === 'dialog' ? 'Диалог' : 'Текст'} · {t.lines.length} фраз{done[`text:${t.id}`] ? ' · прочитан' : ''}</span>
           </Link>
         ))}
@@ -42,7 +43,7 @@ function Line({ line, idx, active, showRu, glossary, onWord }) {
     <div className={cx('line', active && 'active', who && 'has-who')}>
       {who && <span className="who">{who}</span>}
       <div className="line-body">
-        <p className="line-nl" lang="nl">
+        <p className="line-nl" lang={LANG}>
           {words.map((w, i) => (/\s+/.test(w) ? w : (
             <button key={i} type="button" className="wtap" onClick={(e) => onWord(w, e.currentTarget, glossary)}>{w}</button>
           )))}
@@ -102,7 +103,7 @@ export function TextReader() {
         back={`/texts?level=${t.level}`}
         eyebrow={<><LevelBadge level={t.level} /> {t.kind === 'dialog' ? 'Диалог' : 'Текст'}</>}
         title={<><span className="title-emoji">{t.icon}</span> {t.title}</>}
-        subtitle={<span lang="nl">{t.nl}</span>}
+        subtitle={<span lang={LANG}>{t.nl}</span>}
       />
       <div className="reader-tools">
         {canSpeak && <button type="button" className="btn btn-secondary" onClick={playAll}>{playing >= 0 ? <><Square size={16} /> Стоп</> : <><Play size={16} /> Слушать всё</>}</button>}
@@ -135,7 +136,7 @@ export function TextReader() {
             style={{ left: Math.min(Math.max(pop.x, 110), window.innerWidth - 110), top: pop.y }}
             initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
           >
-            <b lang="nl">{pop.word}</b>
+            <b lang={LANG}>{pop.word}</b>
             <span>{pop.tr || 'Нет в словаре — откройте перевод фразы'}</span>
           </motion.div>
         )}

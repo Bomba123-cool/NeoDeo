@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { today, addDays, shuffle, debounce, userTimezone } from './utils.js';
 import { newCard, review } from './srs.js';
 import { WORD, GRAMMAR, TEXTS } from '../data/index.js';
+import { LANG, saveLang } from '../data/course.js';
 
 const KEY = 'neodeo:v3';
 const LEGACY_KEY = 'neodeo:v2';
@@ -36,6 +37,8 @@ export const DEFAULT_PROFILE = {
 
 const fresh = () => ({
   v: 3,
+  lang: LANG,         // язык, чей прогресс лежит в known/srs/best/done/seen
+  courses: {},        // прогресс остальных языков: { en: { known, srs, best, done, seen, level } }
   onboarded: false,
   profile: { ...DEFAULT_PROFILE },
   settings: { ...DEFAULT_SETTINGS },
@@ -80,7 +83,28 @@ function load() {
   return fresh();
 }
 
-let state = load();
+// Поля, которые у каждого языка свои. XP, серия, статистика и достижения общие.
+const COURSE_FIELDS = ['known', 'srs', 'best', 'done', 'seen'];
+const emptyCourse = () => ({ known: {}, srs: {}, best: {}, done: {}, seen: {}, level: null });
+const courseOf = (s) => ({ ...Object.fromEntries(COURSE_FIELDS.map((k) => [k, s[k]])), level: s.profile.level });
+
+// Если сохранённое состояние относится к другому языку — меняем прогресс местами
+function activate(s) {
+  const cur = s.lang || 'nl';
+  if (cur === LANG) return { ...s, lang: LANG };
+  const courses = { ...(s.courses || {}), [cur]: courseOf(s) };
+  const next = { ...emptyCourse(), ...(courses[LANG] || {}) };
+  delete courses[LANG];
+  return {
+    ...s,
+    ...Object.fromEntries(COURSE_FIELDS.map((k) => [k, next[k] || {}])),
+    profile: { ...s.profile, level: next.level || null },
+    lang: LANG,
+    courses,
+  };
+}
+
+let state = activate(load());
 const subs = new Set();
 const events = new EventTarget();
 
@@ -183,6 +207,16 @@ export function resetProgress() {
 }
 export function resetAll() { state = fresh(); persist.flush(); subs.forEach((fn) => fn()); }
 
+// Смена изучаемого языка: сохраняем всё и перезагружаем страницу с другим курсом
+export function switchLanguage(lang) {
+  if (lang === LANG) return;
+  persist.flush();
+  saveLang(lang);
+  window.location.hash = '#/';
+  window.location.reload();
+}
+export const otherCourses = (s = state) => s.courses || {};
+
 // Выбор заданий без повторов: сначала ещё не показанные, потом самые давние
 export function pickFresh(key, pool, n, idOf = (x) => x.id) {
   const byKey = new Map(pool.map((x) => [idOf(x), x]));
@@ -233,35 +267,57 @@ function checkAchievements() {
 export const progressSnapshot = (s = state) => {
   const from = addDays(today(), -120);
   const daily = Object.fromEntries(Object.entries(s.daily).filter(([d]) => d >= from));
-  return { known: s.known, srs: s.srs, best: s.best, done: s.done, stats: s.stats, achievements: s.achievements, daily };
+  // Прогресс других языков уходит на сервер без очередей заданий (seen) — они нужны только на этом устройстве
+  const courses = Object.fromEntries(Object.entries(s.courses || {}).map(([l, c]) => [l, { known: c.known, srs: c.srs, best: c.best, done: c.done, level: c.level }]));
+  return { lang: LANG, level: s.profile.level, known: s.known, srs: s.srs, best: s.best, done: s.done, courses, stats: s.stats, achievements: s.achievements, daily };
 };
 
-// Слияние локального и серверного прогресса: ничего не теряем
+// Слияние локального и серверного прогресса: ничего не теряем.
+// На сервере прогресс активного языка лежит сверху, остальных — в courses.
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const maxMap = (a = {}, b = {}) => {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(isObj(b) ? b : {})) if (typeof v === 'number') out[k] = Math.max(out[k] || 0, v);
+  return out;
+};
+function mergeCourse(mine, theirs, valid) {
+  const srs = { ...(mine.srs || {}) };
+  for (const [id, c] of Object.entries(isObj(theirs.srs) ? theirs.srs : {})) {
+    if (!valid(id) || !isObj(c)) continue;
+    const m = srs[id];
+    if (!m || (c.r || 0) > (m.r || 0) || ((c.r || 0) === (m.r || 0) && (c.d || '') > (m.d || ''))) srs[id] = c;
+  }
+  const known = { ...(mine.known || {}) };
+  for (const id of Object.keys(isObj(theirs.known) ? theirs.known : {})) if (valid(id)) known[id] = 1;
+  return {
+    ...mine,
+    known,
+    srs,
+    best: maxMap(mine.best, theirs.best),
+    done: { ...(isObj(theirs.done) ? theirs.done : {}), ...(mine.done || {}) },
+    level: mine.level || (typeof theirs.level === 'string' ? theirs.level : null),
+  };
+}
 export function mergeProgress(remote) {
-  if (!remote || typeof remote !== 'object') return;
+  if (!isObj(remote)) return;
+  const rLang = typeof remote.lang === 'string' ? remote.lang : 'nl';
+  const remoteCourses = { ...(isObj(remote.courses) ? remote.courses : {}), [rLang]: remote };
   setState((s) => {
-    const srs = { ...s.srs };
-    for (const [id, c] of Object.entries(remote.srs || {})) {
-      if (!WORD[id] || !c || typeof c !== 'object') continue;
-      const mine = srs[id];
-      if (!mine || (c.r || 0) > (mine.r || 0) || ((c.r || 0) === (mine.r || 0) && (c.d || '') > (mine.d || ''))) srs[id] = c;
+    const mine = courseOf(s);
+    const cur = remoteCourses[LANG] ? mergeCourse(mine, remoteCourses[LANG], (id) => !!WORD[id]) : mine;
+    const courses = { ...(s.courses || {}) };
+    for (const [l, c] of Object.entries(remoteCourses)) {
+      if (l === LANG || !isObj(c) || !/^[a-z]{2}$/.test(l)) continue;
+      courses[l] = mergeCourse(courses[l] || emptyCourse(), c, () => true);
     }
-    const maxMap = (a = {}, b = {}) => {
-      const out = { ...a };
-      for (const [k, v] of Object.entries(b)) if (typeof v === 'number') out[k] = Math.max(out[k] || 0, v);
-      return out;
-    };
-    const known = { ...s.known };
-    for (const id of Object.keys(remote.known || {})) if (WORD[id]) known[id] = 1;
     return {
       ...s,
-      known,
-      srs,
-      best: maxMap(s.best, remote.best),
+      ...Object.fromEntries(COURSE_FIELDS.filter((k) => k !== 'seen').map((k) => [k, cur[k]])),
+      profile: { ...s.profile, level: cur.level || s.profile.level },
+      courses,
       stats: maxMap(s.stats, remote.stats),
       daily: maxMap(s.daily, remote.daily),
-      done: { ...(remote.done || {}), ...s.done },
-      achievements: { ...(remote.achievements || {}), ...s.achievements },
+      achievements: { ...(isObj(remote.achievements) ? remote.achievements : {}), ...s.achievements },
     };
   }, { silent: true });
 }

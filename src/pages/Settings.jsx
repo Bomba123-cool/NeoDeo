@@ -5,7 +5,8 @@ import { motion } from 'motion/react';
 import { Sun, Moon, Monitor, Palette, Type, Volume2, Bell, User, Database, Download, Trash2, RotateCcw, KeyRound, Mail, LogOut, Check, ShieldCheck, ImagePlus } from 'lucide-react';
 import { Avatar } from '../components/Avatar.jsx';
 import { AvatarPicker } from '../components/AvatarPicker.jsx';
-import { useStore, updateSettings, updateProfile, resetProgress, getState, DEFAULT_SETTINGS } from '../lib/store.js';
+import { useStore, updateSettings, updateProfile, resetProgress, getState, switchLanguage, DEFAULT_SETTINGS } from '../lib/store.js';
+import { COURSES, COURSE, LANG } from '../data/course.js';
 import { useAuth } from '../lib/auth.jsx';
 import { backend, accountsEnabled, emailReady, humanError } from '../lib/backend.js';
 import { PageHeader, Segmented, Switch, Modal, LevelBadge } from '../components/ui.jsx';
@@ -109,6 +110,9 @@ export default function Settings() {
       </Section>
 
       <Section icon={Type} title="Обучение">
+        <Row title="Изучаемый язык" desc="Прогресс по каждому языку хранится отдельно. Опыт и серия общие">
+          <Segmented label="Изучаемый язык" value={LANG} onChange={switchLanguage} options={Object.values(COURSES).map((c) => ({ value: c.id, label: `${c.flag} ${c.name}` }))} />
+        </Row>
         <Row title="Мой уровень" desc="Подстраивает главную и курс">
           <Segmented value={p.level || 'A1'} onChange={(v) => updateProfile({ level: v })} label="Уровень" options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
         </Row>
@@ -118,7 +122,7 @@ export default function Settings() {
         <Row title="Длина упражнения" desc="Сколько заданий в одном подходе">
           <Segmented value={s.sessionLen} onChange={(v) => set({ sessionLen: v })} label="Длина упражнения" options={[{ value: 6, label: '6' }, { value: 8, label: '8' }, { value: 12, label: '12' }]} />
         </Row>
-        <Row title="Произношение русскими буквами" desc="Подсказка вида [худэморхэн] у слов A1">
+        <Row title="Произношение русскими буквами" desc={LANG === 'en' ? 'Подсказка вида [хэллоу] у слов A1' : 'Подсказка вида [худэморхэн] у слов A1'}>
           <Switch checked={s.translit} onChange={(v) => set({ translit: v })} label="Транскрипция" />
         </Row>
         <Row title="Озвучивать автоматически" desc="Слова и фразы звучат сами при показе">
@@ -134,7 +138,7 @@ export default function Settings() {
         <Row title="Скорость речи" desc={`${s.rate.toFixed(2)}×`}>
           <input type="range" className="range" min="0.6" max="1.2" step="0.05" value={s.rate} onChange={(e) => set({ rate: +e.target.value })} aria-label="Скорость речи" />
         </Row>
-        <Row title="Голос" desc={voices.length ? `Нидерландских голосов: ${voices.length}` : 'Нидерландские голоса не найдены — установите их в настройках системы'}>
+        <Row title="Голос" desc={voices.length ? `Голосов (${COURSE.name.toLowerCase()}): ${voices.length}` : `Голоса (${COURSE.name.toLowerCase()}) не найдены — установите их в настройках системы`}>
           <div className="row gap-s">
             <select className="select" value={s.voice} onChange={(e) => set({ voice: e.target.value })} aria-label="Голос">
               <option value="">Автоматически</option>
