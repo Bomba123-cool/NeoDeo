@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { GraduationCap, Layers, ListChecks, PenLine, Headphones, Mic, Shuffle, Lightbulb, Check, RotateCcw, ArrowLeft, ArrowRight } from 'lucide-react';
-import { TOPIC } from '../data/index.js';
+import { TOPIC, lockedTopic } from '../data/index.js';
+import { PlusGate } from '../components/Plus.jsx';
 import { useStore, setKnown, answerWord, addXP, finishExercise } from '../lib/store.js';
 import { PageHeader, Nl, SpeakButton, Bar, LevelBadge } from '../components/ui.jsx';
 import { Session, SessionTop } from '../exercises/Session.jsx';
@@ -29,7 +30,7 @@ export default function Topic() {
   const { id } = useParams();
   const t = TOPIC[id];
   const s = useStore();
-  if (!t) return <Navigate to="/learn" replace />;
+  if (!t) return lockedTopic(id) ? <PlusGate title={lockedTopic(id).title} /> : <Navigate to="/learn" replace />;
   const known = t.words.filter((w) => s.known[w.id]).length;
   return (
     <div>
@@ -85,7 +86,7 @@ const MAKERS = {
 export function TopicPractice() {
   const { id, mode } = useParams();
   const t = TOPIC[id];
-  if (!t) return <Navigate to="/learn" replace />;
+  if (!t) return lockedTopic(id) ? <PlusGate title={lockedTopic(id).title} /> : <Navigate to="/learn" replace />;
   if (mode === 'cards') return <Cards topic={t} />;
   const make = MAKERS[mode];
   if (!make) return <Navigate to={`/topic/${id}`} replace />;

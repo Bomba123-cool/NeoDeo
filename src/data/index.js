@@ -2,22 +2,29 @@
 // Курс подгружается отдельным файлом, поэтому второй язык не утяжеляет сайт.
 import { LANG } from './course.js';
 import { pictureFor } from './pictures.js';
+import { FREE_LEVELS } from './split.js';
 
-const C = LANG === 'en' ? await import('./en/index.js') : await import('./nl.js');
-const { LEVELS, GAPS, PLACEMENT, PLACEMENT_PASS, GRAMMAR, TEXTS } = C;
+// Бесплатная часть курса и витрина платной (см. data/split.js и vite.config.js)
+const { free: C, catalog } = LANG === 'en' ? await import('virtual:neodeo-course/en') : await import('virtual:neodeo-course/nl');
+const { LEVELS, GAPS, PLACEMENT, PLACEMENT_PASS, GRAMMAR, TEXTS, SONGS } = C;
 
-export { LEVELS, GAPS, PLACEMENT, PLACEMENT_PASS, GRAMMAR, TEXTS };
+export { LEVELS, GAPS, PLACEMENT, PLACEMENT_PASS, GRAMMAR, TEXTS, SONGS };
+export { FREE_LEVELS, PREMIUM_LEVELS } from './split.js';
 export const LEVEL_IDS = LEVELS.map((l) => l.id);
+export const CATALOG = catalog;
+export const isFreeLevel = (level) => FREE_LEVELS.includes(level);
 
-// Темы по уровням; внутри уровня — в порядке файлов
+// Всё ниже — изменяемые списки: после покупки подписки в них добавляются платные уроки
+// (installPack), поэтому другие модули должны читать их при каждом обращении.
 const order = LEVEL_IDS;
-export const TOPICS = C.TOPICS_RAW
-  .map((t) => ({
-    ...t,
-    words: t.words.map(([nl, ru, tr = ''], i) => ({ id: `${t.id}:${i}`, nl, ru, tr, img: pictureFor(ru), topic: t.id, level: t.level })),
-  }))
-  .sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level));
+const prepTopic = (t) => ({
+  ...t,
+  words: t.words.map(([nl, ru, tr = ''], i) => ({ id: `${t.id}:${i}`, nl, ru, tr, img: pictureFor(ru), topic: t.id, level: t.level })),
+});
+const byLevel = (a, b) => order.indexOf(a.level) - order.indexOf(b.level);
+const prepSentences = (list) => list.map(([nl, ru, ...alts]) => ({ id: nl, nl, ru, alts }));
 
+export const TOPICS = C.TOPICS_RAW.map(prepTopic).sort(byLevel);
 export const WORDS = TOPICS.flatMap((t) => t.words);
 export const WORD = Object.fromEntries(WORDS.map((w) => [w.id, w]));
 export const TOPIC = Object.fromEntries(TOPICS.map((t) => [t.id, t]));
@@ -25,24 +32,75 @@ export const topicsOf = (level) => TOPICS.filter((t) => t.level === level);
 export const levelInfo = (id) => LEVELS.find((l) => l.id === id);
 export const wordsOf = (level) => WORDS.filter((w) => w.level === level);
 
-export const SENTENCES = Object.fromEntries(
-  LEVEL_IDS.map((l) => [l, (C.SENTENCES_RAW[l] || []).map(([nl, ru, ...alts]) => ({ id: nl, nl, ru, alts }))]),
-);
+export const SENTENCES = Object.fromEntries(LEVEL_IDS.map((l) => [l, prepSentences(C.SENTENCES_RAW[l] || [])]));
 
 export const GRAMMAR_BY_ID = Object.fromEntries(GRAMMAR.map((g) => [g.id, g]));
-export const TEXT_BY_ID = Object.fromEntries(TEXTS.map((t) => [t.id, t]));
+export const TEXT_BY_ID = {};
+export const SONG_BY_ID = {};
 export const grammarOf = (level) => GRAMMAR.filter((g) => g.level === level);
 export const textsOf = (level) => TEXTS.filter((t) => t.level === level);
 
 // Словарь для перевода слова по нажатию в текстах
 const lookup = new Map();
-for (const w of WORDS) {
-  const key = w.nl.toLowerCase().replace(/^(de|het)\s+/, '').replace(/[.!?]$/, '');
-  if (!key.includes(' ') && !lookup.has(key)) lookup.set(key, w.ru);
+function addLookup(words, texts) {
+  for (const w of words) {
+    const key = w.nl.toLowerCase().replace(/^(de|het)\s+/, '').replace(/[.!?]$/, '');
+    if (!key.includes(' ') && !lookup.has(key)) lookup.set(key, w.ru);
+  }
+  for (const t of texts) for (const [nl, ru] of t.glossary) {
+    const key = nl.toLowerCase().replace(/^(de|het)\s+/, '');
+    if (!lookup.has(key)) lookup.set(key, ru);
+  }
 }
-for (const t of TEXTS) for (const [nl, ru] of t.glossary) {
-  const key = nl.toLowerCase().replace(/^(de|het)\s+/, '');
-  if (!lookup.has(key)) lookup.set(key, ru);
+addLookup(WORDS, TEXTS);
+
+/* ---------- Платные уроки (NeoDeo Plus) ---------- */
+const CAT_TOPIC = new Map(catalog.topics.map((t) => [t.id, t]));
+const CAT_GRAMMAR = new Map(catalog.grammar.map((g) => [g.id, g]));
+const CAT_TEXT = new Map(catalog.texts.map((t) => [t.id, t]));
+const CAT_SONG = new Map(catalog.songs.map((s) => [s.id, s]));
+export const lockedTopic = (id) => CAT_TOPIC.get(id);
+export const lockedGrammar = (id) => CAT_GRAMMAR.get(id);
+export const lockedText = (id) => CAT_TEXT.get(id);
+export const lockedSong = (id) => CAT_SONG.get(id);
+
+let installed = false;
+export const packInstalled = () => installed;
+
+// Слово из курса, даже если его урок сейчас закрыт (чтобы не потерять прогресс при синхронизации)
+export function knownWordId(id) {
+  if (WORD[id]) return true;
+  const i = String(id).lastIndexOf(':');
+  const t = i > 0 && CAT_TOPIC.get(id.slice(0, i));
+  const n = Number(id.slice(i + 1));
+  return !!t && Number.isInteger(n) && n >= 0 && n < t.count;
+}
+
+// Слова закрытых уровней для теста на уровень
+export const placementWords = (level) =>
+  (catalog.placementWords[level] || []).map(([id, nl, ru]) => WORD[id] || { id, nl, ru, level });
+
+// Добавляет скачанные платные уроки в общие списки. Возвращает false, если пакет не подошёл.
+export function installPack(pack) {
+  if (installed || !pack || !Array.isArray(pack.TOPICS_RAW)) return false;
+  const topics = pack.TOPICS_RAW.filter((t) => t && t.id && !TOPIC[t.id] && Array.isArray(t.words)).map(prepTopic);
+  TOPICS.push(...topics);
+  TOPICS.sort(byLevel);
+  for (const t of topics) {
+    TOPIC[t.id] = t;
+    for (const w of t.words) { WORDS.push(w); WORD[w.id] = w; }
+  }
+  for (const [l, list] of Object.entries(pack.SENTENCES_RAW || {})) {
+    if (SENTENCES[l] && Array.isArray(list)) SENTENCES[l] = prepSentences(list);
+  }
+  for (const g of pack.GRAMMAR || []) if (!GRAMMAR_BY_ID[g.id]) { GRAMMAR.push(g); GRAMMAR_BY_ID[g.id] = g; }
+  GRAMMAR.sort(byLevel);
+  for (const t of pack.TEXTS || []) if (!TEXT_BY_ID[t.id]) { TEXTS.push(t); TEXT_BY_ID[t.id] = t; }
+  TEXTS.sort(byLevel);
+  for (const s of pack.SONGS || []) if (!SONG_BY_ID[s.id]) { SONGS.push(s); SONG_BY_ID[s.id] = s; }
+  addLookup(topics.flatMap((t) => t.words), pack.TEXTS || []);
+  installed = true;
+  return true;
 }
 export function translateWord(token, glossary = []) {
   const k = token.toLowerCase().replace(/[^a-zà-ÿ'-]/gi, '');

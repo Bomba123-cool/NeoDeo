@@ -1,6 +1,6 @@
 // Вход, регистрация, восстановление и смена пароля
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { Eye, EyeOff, MailCheck, Loader2, Check, X } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
@@ -152,7 +152,7 @@ function LoginForm() {
     try {
       await backend.signIn({ email: id, password: pass });
       toast('С возвращением!', { kind: 'success' });
-      navigate('/');
+      navigate(safeNext(new URLSearchParams(location.hash.split('?')[1] || '')) || '/');
     } catch (ex) {
       if (/not confirmed/i.test(ex?.message || '')) setUnconfirmed(true);
       setErr(humanError(ex));
@@ -239,18 +239,24 @@ function UpdateForm() {
   );
 }
 
+// Куда вернуться после входа: только известные страницы сайта (без открытых редиректов)
+const NEXT_PAGES = ['/premium'];
+const safeNext = (params) => (NEXT_PAGES.includes(params.get('next')) ? params.get('next') : null);
+
 const TITLES = { login: 'Вход', register: 'Создать аккаунт', reset: 'Восстановление пароля', update: 'Новый пароль' };
 
 export default function Auth() {
   const [params] = useSearchParams();
   const { user, recovery } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   let mode = TITLES[params.get('mode')] ? params.get('mode') : 'login';
   if (recovery) mode = 'update';
   if (!accountsEnabled) {
     return <div className="auth-page"><div className="card auth-card"><h1>Аккаунты</h1><p className="muted">Сервер аккаунтов ещё не подключён. Пока что прогресс хранится на этом устройстве.</p><Link to="/" className="btn btn-secondary">На главную</Link></div></div>;
   }
-  if (user && mode !== 'update') return <Navigate to="/profile" replace />;
+  // pathname: пока страница входа исчезает с анимацией, адрес уже другой — не перенаправляем повторно
+  if (user && mode !== 'update' && pathname === '/auth') return <Navigate to={safeNext(params) || '/profile'} replace />;
   return (
     <div className="auth-page">
       <motion.div className="card auth-card" layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
@@ -260,7 +266,7 @@ export default function Auth() {
         <AnimatePresence mode="wait">
           <motion.div key={mode} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
             {mode === 'login' && <LoginForm />}
-            {mode === 'register' && <RegisterForm onDone={() => navigate('/')} />}
+            {mode === 'register' && <RegisterForm onDone={() => navigate(safeNext(params) || '/')} />}
             {mode === 'reset' && <ResetForm />}
             {mode === 'update' && <UpdateForm />}
           </motion.div>

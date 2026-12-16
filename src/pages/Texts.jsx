@@ -3,13 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { Play, Square, Eye, EyeOff, ArrowRight, BookOpenCheck } from 'lucide-react';
-import { TEXTS, TEXT_BY_ID, LEVELS, LEVEL_IDS, textsOf, translateWord } from '../data/index.js';
+import { TEXTS, TEXT_BY_ID, LEVELS, LEVEL_IDS, textsOf, translateWord, CATALOG, lockedText } from '../data/index.js';
+import { usePlus, PlusBanner, PlusGate, LockedTextCard, PLUS_NAME } from '../components/Plus.jsx';
+import { Spinner } from '../components/ui.jsx';
 import { useStore, markDone } from '../lib/store.js';
 import { PageHeader, Segmented, SpeakButton, LevelBadge, Nl } from '../components/ui.jsx';
 import { Session } from '../exercises/Session.jsx';
 import { textItems } from '../exercises/generators.js';
 import { speak, stopSpeaking, canSpeak } from '../lib/speech.js';
-import { cx } from '../lib/utils.js';
+import { cx, pl } from '../lib/utils.js';
 import { LANG } from '../data/course.js';
 
 export function TextList() {
@@ -17,11 +19,15 @@ export function TextList() {
   const profileLevel = useStore((s) => s.profile.level);
   const done = useStore((s) => s.done);
   const level = LEVEL_IDS.includes(params.get('level')) ? params.get('level') : profileLevel || 'A1';
+  const { open, waiting } = usePlus();
   return (
     <div>
-      <PageHeader title="Тексты и диалоги" subtitle={`Живой язык в контексте: слушайте, читайте, нажимайте на незнакомые слова. Прочитано ${TEXTS.filter((t) => done[`text:${t.id}`]).length} из ${TEXTS.length}.`} />
+      <PageHeader title="Тексты и диалоги" subtitle={`Живой язык в контексте: слушайте, читайте, нажимайте на незнакомые слова. Прочитано ${TEXTS.filter((t) => done[`text:${t.id}`]).length} из ${CATALOG.texts.length}.`} />
+      {!open && !waiting && <PlusBanner title={`Тексты и диалоги — в ${PLUS_NAME}`} text={`${pl(CATALOG.texts.length, 'текст', 'текста', 'текстов')} и диалогов всех уровней: с озвучкой, переводом каждого слова и вопросами.`} />}
+      {waiting && <Spinner label="Загружаем тексты…" />}
       <Segmented className="level-seg" label="Уровень" value={level} onChange={(v) => setParams({ level: v }, { replace: true })} options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
       <motion.div key={level} className="text-grid" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
+        {!open && !waiting && CATALOG.texts.filter((t) => t.level === level).map((t) => <LockedTextCard key={t.id} t={t} />)}
         {textsOf(level).map((t) => (
           <Link key={t.id} to={`/texts/${t.id}`} className={cx('text-card', done[`text:${t.id}`] && 'done')}>
             <span className="text-emoji">{t.icon}</span>
@@ -77,7 +83,7 @@ export function TextReader() {
     window.addEventListener('scroll', close, { passive: true });
     return () => window.removeEventListener('scroll', close);
   }, [pop]);
-  if (!t) return <Navigate to="/texts" replace />;
+  if (!t) return lockedText(id) ? <PlusGate title={lockedText(id).title} /> : <Navigate to="/texts" replace />;
 
   const playAll = async () => {
     if (playing >= 0) { stop.current = true; stopSpeaking(); setPlaying(-1); return; }
@@ -148,7 +154,7 @@ export function TextReader() {
 export function TextQuiz() {
   const { id } = useParams();
   const t = TEXT_BY_ID[id];
-  if (!t) return <Navigate to="/texts" replace />;
+  if (!t) return lockedText(id) ? <PlusGate title={lockedText(id).title} /> : <Navigate to="/texts" replace />;
   return (
     <Session
       title={t.title}

@@ -2,7 +2,8 @@
 import { Navigate, useParams } from 'react-router';
 import { Session } from '../exercises/Session.jsx';
 import * as G from '../exercises/generators.js';
-import { LEVEL_IDS } from '../data/index.js';
+import { LEVEL_IDS, isFreeLevel, packInstalled } from '../data/index.js';
+import { PlusGate } from '../components/Plus.jsx';
 import { LEVEL_MODES } from './Learn.jsx';
 
 const MAKERS = {
@@ -13,6 +14,7 @@ const MAKERS = {
 export default function Practice() {
   const { level, mode } = useParams();
   if (!LEVEL_IDS.includes(level) || !MAKERS[mode]) return <Navigate to="/learn" replace />;
+  if (!isFreeLevel(level) && !packInstalled()) return <PlusGate title={`Практика уровня ${level}`} />;
   const meta = LEVEL_MODES.find((m) => m.id === mode);
   return (
     <Session

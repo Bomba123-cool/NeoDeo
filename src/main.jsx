@@ -24,6 +24,7 @@ import Friends from './pages/Friends.jsx';
 import { DuelNew, DuelPlay } from './pages/Duel.jsx';
 import Auth from './pages/Auth.jsx';
 import Admin from './pages/Admin.jsx';
+import Premium from './pages/Premium.jsx';
 import Onboarding from './pages/Onboarding.jsx';
 import { Unsubscribe, Privacy, NotFound } from './pages/Misc.jsx';
 import { COURSE } from './data/course.js';
@@ -79,6 +80,7 @@ const router = createHashRouter([
           { path: 'profile', element: <Profile /> },
           { path: 'settings', element: <Settings /> },
           { path: 'privacy', element: <Privacy /> },
+          { path: 'premium', element: <Premium /> },
           { path: 'admin', element: <Admin /> },
           { path: '*', element: <NotFound /> },
         ],

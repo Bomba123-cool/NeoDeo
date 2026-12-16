@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { Headphones, ExternalLink, ArrowRight, BookOpenCheck, Check, Lock } from 'lucide-react';
-import { SONGS, SONG_BY_ID } from '../data/songs.js';
+import { SONGS, SONG_BY_ID, CATALOG, lockedSong } from '../data/index.js';
+import { usePlus, PlusBanner, PlusGate, PLUS_NAME } from '../components/Plus.jsx';
+import { Spinner } from '../components/ui.jsx';
 import { useStore, markDone } from '../lib/store.js';
 import { PageHeader, SpeakButton, LevelBadge, Nl } from '../components/ui.jsx';
 import { Session } from '../exercises/Session.jsx';
 import { songItems } from '../exercises/generators.js';
-import { cx } from '../lib/utils.js';
+import { cx, pl } from '../lib/utils.js';
 import { LANG, COURSE } from '../data/course.js';
 
 export function MusicList() {
@@ -18,12 +20,15 @@ export function MusicList() {
 function MusicListInner() {
   const done = useStore((s) => s.done);
   const passed = SONGS.filter((s) => done[`song:${s.id}`]).length;
+  const { open, waiting } = usePlus();
   return (
     <div>
       <PageHeader
         title="Музыка"
-        subtitle={`Учите язык по настоящим хитам: послушайте песню, узнайте, о чём она, разберите слова и закрепите их. Пройдено ${passed} из ${SONGS.length}.`}
+        subtitle={`Учите язык по настоящим хитам: послушайте песню, узнайте, о чём она, разберите слова и закрепите их. Пройдено ${passed} из ${CATALOG.songs.length}.`}
       />
+      {!open && !waiting && <PlusBanner title={`Музыка — в ${PLUS_NAME}`} text={`${pl(CATALOG.songs.length, 'песня', 'песни', 'песен')}: о чём они, разбор слов и упражнение по каждой.`} />}
+      {waiting && <Spinner label="Загружаем песни…" />}
       <div className="text-grid">
         {SONGS.map((s, i) => (
           <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03, duration: 0.22 }}>
@@ -34,6 +39,14 @@ function MusicListInner() {
               <span className="tag"><LevelBadge level={s.level} /> {s.words.length} слов{done[`song:${s.id}`] ? ' · пройдено' : ''}</span>
             </Link>
           </motion.div>
+        ))}
+        {!open && !waiting && CATALOG.songs.map((s) => (
+          <Link key={s.id} to="/premium" className="text-card song-card locked">
+            <span className="text-emoji">{s.icon}</span>
+            <b lang={LANG}>{s.title}</b>
+            <span className="muted small">{s.artist} · {s.year}</span>
+            <span className="tag"><Lock size={12} /> <LevelBadge level={s.level} /> {s.theme}</span>
+          </Link>
         ))}
       </div>
       <p className="muted small music-note">Тексты песен принадлежат их авторам, поэтому полный текст с переводом открывается на сайте с лицензированными текстами. Видео загружается с YouTube.</p>
@@ -63,7 +76,7 @@ export function SongPage() {
   const passed = useStore((s) => !!s.done[`song:${id}`]);
   const [heardNow, setHeardNow] = useState(false);
   const [openNote, setOpenNote] = useState(null);
-  if (!song) return <Navigate to="/music" replace />;
+  if (!song) return COURSE.music && lockedSong(id) ? <PlusGate title={lockedSong(id).title} /> : <Navigate to="/music" replace />;
   const heard = heardSaved || heardNow;
   const onHeard = () => { setHeardNow(true); markDone(`heard:${id}`); };
 
@@ -139,7 +152,7 @@ export function SongPage() {
 export function SongPractice() {
   const { id } = useParams();
   const song = COURSE.music ? SONG_BY_ID[id] : null;
-  if (!song) return <Navigate to="/music" replace />;
+  if (!song) return COURSE.music && lockedSong(id) ? <PlusGate title={lockedSong(id).title} /> : <Navigate to="/music" replace />;
   return (
     <Session
       title={song.title}

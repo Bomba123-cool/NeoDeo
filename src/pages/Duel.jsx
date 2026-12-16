@@ -10,7 +10,8 @@ import { refreshSocial, DUEL_WIN_XP as WIN_BONUS } from '../lib/social.js';
 import { useAuth } from '../lib/auth.jsx';
 import { Spinner } from '../components/ui.jsx';
 import { COURSES, LANG } from '../data/course.js';
-import { LEVEL_IDS } from '../data/index.js';
+import { LEVEL_IDS, isFreeLevel, packInstalled } from '../data/index.js';
+import { PlusGate } from '../components/Plus.jsx';
 import { fmtTime } from '../lib/utils.js';
 
 const newSeed = () => (crypto.getRandomValues(new Uint32Array(1))[0] % 2000000000) + 1;
@@ -35,6 +36,7 @@ export function DuelNew() {
   if (!ready) return <Waiting />;
   if (!user) return <Navigate to="/friends" replace />;
   if (!LEVEL_IDS.includes(level)) return <Navigate to="/friends" replace />;
+  if (!isFreeLevel(level) && !packInstalled()) return <PlusGate title={`Дуэль уровня ${level}`} />;
 
   return (
     <Session
@@ -116,6 +118,8 @@ export function DuelPlay() {
       </div>
     );
   }
+
+  if (!isFreeLevel(duel.level) && !packInstalled()) return <PlusGate title={`Дуэль уровня ${duel.level}`} />;
 
   return (
     <Session

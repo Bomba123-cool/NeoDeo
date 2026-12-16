@@ -3,6 +3,15 @@
 # Функцию вызывает только pg_cron; доступ проверяется по заголовку x-cron-secret
 verify_jwt = false
 
+[functions.polar]
+# Оформление и управление подпиской: функция сама проверяет вход (auth.getUser),
+# поэтому проверка шлюза не нужна (она несовместима с новыми ключами подписи JWT)
+verify_jwt = false
+
+[functions.polar-webhook]
+# Уведомления от Polar приходят без входа Supabase; подлинность проверяется по подписи (POLAR_WEBHOOK_SECRET)
+verify_jwt = false
+
 # Вход и регистрация (supabase config push меняет только перечисленные здесь параметры)
 [auth]
 site_url = "https://bomba123-cool.github.io/NeoDeo/"

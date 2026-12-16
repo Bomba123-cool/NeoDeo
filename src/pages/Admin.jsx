@@ -2,7 +2,7 @@
 // Все проверки прав — на сервере (функции admin_* требуют вход с кодом 2FA).
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { ShieldCheck, ShieldAlert, Search, Users, UserPlus, Activity, Sparkles, Image, Ban, Trash2, RotateCcw, ScrollText, Copy, Bell, LockOpen } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, Search, Users, UserPlus, Activity, Sparkles, Image, Ban, Trash2, RotateCcw, ScrollText, Copy, Bell, LockOpen, Gift } from 'lucide-react';
 import { PageHeader, Spinner, Empty, Modal, LevelBadge } from '../components/ui.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 import { useAuth } from '../lib/auth.jsx';
@@ -12,7 +12,9 @@ import { cx, debounce } from '../lib/utils.js';
 
 const PAGE = 30;
 const BANS = [{ h: 24, label: '24 часа' }, { h: 168, label: '7 дней' }, { h: 720, label: '30 дней' }, { h: 876000, label: 'Навсегда' }];
-const ACTIONS = { delete: 'удалил(а) аккаунт', ban: 'заблокировал(а)', unban: 'разблокировал(а)', clear_avatar: 'убрал(а) аватарку у' };
+const ACTIONS = { delete: 'удалил(а) аккаунт', ban: 'заблокировал(а)', unban: 'разблокировал(а)', clear_avatar: 'убрал(а) аватарку у', promo_create: 'создал(а) промокод', promo_disable: 'отключил(а) промокод' };
+const PROMO_DAYS = [{ v: 30, label: '30 дней' }, { v: 90, label: '3 месяца' }, { v: 365, label: '1 год' }, { v: 0, label: 'Навсегда' }];
+const prettyCode = (c) => `${c.slice(0, 3)}-${c.slice(3, 7)}-${c.slice(7)}`;
 
 const fmt = (ts) => (ts ? new Date(ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
 const fmtDay = (d) => (d ? String(d).split('-').reverse().join('.') : '—');
@@ -191,6 +193,8 @@ function Dashboard() {
         </>
       )}
 
+      <PromoCodes onChange={() => refresh(query, list?.rows.length || 0)} />
+
       <h3 className="section-title"><ScrollText size={18} /> Журнал действий</h3>
       {!log?.length ? <p className="muted small">Пока пусто.</p> : (
         <div className="board">
@@ -283,5 +287,87 @@ function UserModal({ user: u, onClose, onDone }) {
         {err && <p className={cx('field-err')} role="alert">{err}</p>}
       </div>
     </Modal>
+  );
+}
+
+/* ---------- Промокоды NeoDeo Plus ---------- */
+function PromoCodes({ onChange }) {
+  const [list, setList] = useState(null);
+  const [note, setNote] = useState('');
+  const [days, setDays] = useState(0);
+  const [uses, setUses] = useState(5);
+  const [busy, setBusy] = useState(false);
+  const [fresh, setFresh] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+
+  const load = useCallback(() => backend.adminPromoList().then(setList).catch((e) => toast(humanError(e), { kind: 'error' })), []);
+  useEffect(() => { load(); }, [load]);
+
+  const copy = async (code) => {
+    try { await navigator.clipboard.writeText(prettyCode(code)); toast('Промокод скопирован'); } catch { toast('Не удалось скопировать', { kind: 'error' }); }
+  };
+  const create = async (e) => {
+    e.preventDefault();
+    const n = Math.round(Number(uses));
+    if (!(n >= 1 && n <= 100)) { toast('Сколько человек: от 1 до 100', { kind: 'error' }); return; }
+    setBusy(true);
+    try {
+      const r = await backend.adminPromoCreate(note.trim(), days || null, n);
+      setFresh(r.code); setNote('');
+      await load(); onChange();
+    } catch (x) { toast(humanError(x), { kind: 'error' }); } finally { setBusy(false); }
+  };
+  const disable = async (p) => {
+    setConfirm(null);
+    try { await backend.adminPromoDisable(p.id); toast('Промокод отключён'); await load(); onChange(); } catch (x) { toast(humanError(x), { kind: 'error' }); }
+  };
+
+  return (
+    <>
+      <h3 className="section-title"><Gift size={18} /> Промокоды NeoDeo Plus</h3>
+      <form className="card admin-promo-form" onSubmit={create}>
+        <label className="field grow"><span>Для кого (видно только вам)</span>
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder="Например: Семья" />
+        </label>
+        <label className="field"><span>Срок</span>
+          <select className="select" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            {PROMO_DAYS.map((d) => <option key={d.v} value={d.v}>{d.label}</option>)}
+          </select>
+        </label>
+        <label className="field admin-promo-uses"><span>Сколько человек</span>
+          <input className="input" type="number" min={1} max={100} value={uses} onChange={(e) => setUses(e.target.value)} />
+        </label>
+        <button type="submit" className="btn btn-primary" disabled={busy}><Gift size={16} /> {busy ? 'Создаём…' : 'Создать'}</button>
+      </form>
+      {fresh && (
+        <div className="card admin-promo-fresh">
+          <span className="grow">Новый промокод: <b className="mono">{prettyCode(fresh)}</b>. Отправьте его человеку — он вводит код на странице NeoDeo Plus.</span>
+          <button type="button" className="btn btn-secondary" onClick={() => copy(fresh)}><Copy size={16} /> Скопировать</button>
+        </div>
+      )}
+      {!list ? <Spinner /> : !list.length ? <p className="muted small">Промокодов пока нет.</p> : (
+        <div className="board">
+          {list.map((p) => (
+            <div key={p.id} className={cx('board-row admin-promo-row', !p.active && 'off')}>
+              <button type="button" className="mono admin-promo-code" onClick={() => copy(p.code)} title="Скопировать">{prettyCode(p.code)}</button>
+              <span className="grow small">
+                <b>{p.note || 'без подписи'}</b> · {p.days ? `${p.days} дн.` : 'навсегда'} · использовано {p.uses} из {p.max_uses}
+                {p.users?.length > 0 && <span className="muted block">{p.users.join(', ')}</span>}
+              </span>
+              {p.active
+                ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirm(p)}>Отключить</button>
+                : <span className="tag">Отключён</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      <Modal open={!!confirm} onClose={() => setConfirm(null)} title="Отключить промокод?"
+        actions={<>
+          <button type="button" className="btn btn-secondary" onClick={() => setConfirm(null)}>Отмена</button>
+          <button type="button" className="btn btn-danger" onClick={() => disable(confirm)}>Отключить</button>
+        </>}>
+        <p>Новые люди не смогут ввести «{confirm?.note || (confirm && prettyCode(confirm.code))}». У тех, кто уже ввёл код, доступ сохранится.</p>
+      </Modal>
+    </>
   );
 }

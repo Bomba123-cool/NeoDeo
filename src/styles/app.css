@@ -1165,3 +1165,45 @@ td[lang='nl'] { font-weight: 600; }
   .week { gap: 3px; }
   .week-day i { width: 21px; height: 21px; }
 }
+
+/* ---------- NeoDeo Plus ---------- */
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+.plus-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: var(--pill); background: var(--accent-soft); color: var(--accent); font-size: 0.72rem; font-weight: 750; white-space: nowrap; }
+.plus-banner { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin: 4px 0 14px; border-radius: var(--r-lg); border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--line)); background: linear-gradient(135deg, var(--accent-soft), var(--accent-softer)); }
+@media (max-width: 560px) { .plus-banner { flex-wrap: wrap; } .plus-banner .btn { flex: 1 1 100%; } }
+.plus-banner-icon { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 14px -8px var(--accent); }
+.topic-card.locked, .text-card.locked, .list-row.locked { opacity: 0.72; }
+.topic-card.locked:hover, .text-card.locked:hover, .list-row.locked:hover { opacity: 1; }
+.text-card.locked .tag { gap: 5px; }
+.plan-plus { color: var(--accent); font-weight: 700; }
+.premium { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.plus-status, .plus-wait { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.plus-status .plus-banner-icon { background: var(--ok); box-shadow: none; }
+.plus-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.plus-feature { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.plus-feature-icon { font-size: 1.5rem; line-height: 1; }
+.plus-free { grid-column: 1 / -1; margin: 2px 0 0; }
+.plus-signin, .plus-soon, .plus-promo { display: flex; flex-direction: column; gap: 10px; }
+.plus-buy { display: flex; flex-direction: column; gap: 12px; }
+.plus-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.plus-plan { position: relative; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 18px; border-radius: var(--r-lg); border: 2px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; transition: border-color 0.2s, box-shadow 0.2s; }
+.plus-plan:hover { border-color: var(--line-2); }
+.plus-plan.on { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.plus-plan-title { font-weight: 700; }
+.plus-plan-price { font-size: 1.5rem; font-weight: 800; }
+.plus-plan-price small { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.plus-plan-best { position: absolute; top: -10px; right: 14px; padding: 2px 10px; border-radius: var(--pill); background: var(--accent); color: var(--accent-ink); font-size: 0.72rem; font-weight: 750; }
+.plus-cta { align-self: stretch; }
+.premium-legal { display: block; line-height: 1.5; }
+.premium-legal svg { vertical-align: -2px; margin-right: 4px; }
+@media (max-width: 560px) { .plus-plans { grid-template-columns: 1fr; } }
+.admin-promo-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.admin-promo-fresh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; border-color: var(--accent); }
+.admin-promo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.admin-promo-row .grow { flex: 1 1 220px; }
+.admin-promo-row.off { opacity: 0.55; }
+.admin-promo-form .field { flex: 1 1 160px; }
+.admin-promo-form .admin-promo-uses { flex: 0 1 130px; }
+@media (max-width: 560px) { .admin-promo-form > * { flex: 1 1 100% !important; width: auto; } .admin-promo-row .grow { order: 3; flex-basis: 100%; } .admin-promo-row .btn, .admin-promo-row .tag { margin-left: auto; } }
+.admin-promo-code { border: 0; background: var(--bg-2); color: var(--ink); padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 700; }
+.admin-promo-code:hover { background: var(--accent-soft); color: var(--accent); }

@@ -22,13 +22,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Проверка контента
         run: npm run test:content
       - name: Тесты безопасности базы данных
         run: npm run test:db
+      - name: Проверка подписи уведомлений об оплате
+        run: npm run test:webhook
+      - name: Проверка распознавания речи
+        run: npm run test:speech
       - name: Сборка
         run: npm run build
         env:
@@ -37,6 +41,10 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           # true — после подключения своего почтового сервиса (Resend)
           VITE_EMAIL_READY: ${{ vars.VITE_EMAIL_READY }}
+          # true — после настройки оплаты в Polar (docs/PAYMENTS.md)
+          VITE_PAYMENTS_READY: ${{ vars.VITE_PAYMENTS_READY }}
+      - name: Платных уроков нет в сборке
+        run: npm run test:bundle
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

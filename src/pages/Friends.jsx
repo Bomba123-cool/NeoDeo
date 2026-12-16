@@ -14,7 +14,8 @@ import { Avatar } from '../components/Avatar.jsx';
 import { PageHeader, Empty, Spinner, Modal, LevelBadge } from '../components/ui.jsx';
 import { PublicProfile } from '../components/PublicProfile.jsx';
 import { COURSES, LANG } from '../data/course.js';
-import { LEVEL_IDS } from '../data/index.js';
+import { LEVEL_IDS, isFreeLevel } from '../data/index.js';
+import { usePlus } from '../components/Plus.jsx';
 import { pl, fmtTime, cx } from '../lib/utils.js';
 
 const rise = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, height: 0, marginTop: 0 } };
@@ -365,7 +366,9 @@ function FriendsInner() {
 // Выбор уровня дуэли
 function DuelSetup({ friend, onClose }) {
   const navigate = useNavigate();
-  const myLevel = useStore((s) => s.profile.level) || 'A1';
+  const { open } = usePlus();
+  const prefLevel = useStore((s) => s.profile.level) || 'A1';
+  const myLevel = open || isFreeLevel(prefLevel) ? prefLevel : 'A2';
   const [level, setLevel] = useState(myLevel);
   useEffect(() => { if (friend) setLevel(myLevel); }, [friend, myLevel]);
   return (
@@ -381,8 +384,8 @@ function DuelSetup({ friend, onClose }) {
       <p className="muted">Сначала вы проходите 10 заданий на время, потом друг получает такие же. Язык дуэли — {COURSES[LANG].acc}.</p>
       <div className="level-pick" role="radiogroup" aria-label="Уровень заданий">
         {LEVEL_IDS.map((l) => (
-          <button key={l} type="button" role="radio" aria-checked={level === l} className={cx('level-opt', level === l && 'on')} onClick={() => setLevel(l)}>
-            <b>{l}</b><span>{{ A1: 'Начальный', A2: 'Базовый', B1: 'Средний', B2: 'Выше среднего' }[l]}</span>
+          <button key={l} type="button" role="radio" aria-checked={level === l} disabled={!open && !isFreeLevel(l)} title={!open && !isFreeLevel(l) ? 'Уровни B1–B2 — с подпиской NeoDeo Plus' : undefined} className={cx('level-opt', level === l && 'on')} onClick={() => setLevel(l)}>
+            <b>{l}{!open && !isFreeLevel(l) ? ' 🔒' : ''}</b><span>{{ A1: 'Начальный', A2: 'Базовый', B1: 'Средний', B2: 'Выше среднего' }[l]}</span>
           </button>
         ))}
       </div>

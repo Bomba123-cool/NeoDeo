@@ -2,12 +2,13 @@
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { motion } from 'motion/react';
 import { Check, ChevronRight, Lightbulb, ArrowRight, ArrowLeft } from 'lucide-react';
-import { GRAMMAR, GRAMMAR_BY_ID, LEVELS, LEVEL_IDS, grammarOf } from '../data/index.js';
+import { GRAMMAR, GRAMMAR_BY_ID, LEVELS, LEVEL_IDS, grammarOf, CATALOG, isFreeLevel, lockedGrammar } from '../data/index.js';
+import { usePlus, PlusBanner, PlusGate, LockedRow, PLUS_NAME } from '../components/Plus.jsx';
 import { useStore, markDone } from '../lib/store.js';
 import { PageHeader, Segmented, Rich, SpeakButton, LevelBadge } from '../components/ui.jsx';
 import { Session } from '../exercises/Session.jsx';
 import { grammarItems } from '../exercises/generators.js';
-import { cx } from '../lib/utils.js';
+import { cx, pl } from '../lib/utils.js';
 import { LANG } from '../data/course.js';
 
 export function GrammarList() {
@@ -16,10 +17,13 @@ export function GrammarList() {
   const done = useStore((s) => s.done);
   const level = LEVEL_IDS.includes(params.get('level')) ? params.get('level') : profileLevel || 'A1';
   const total = GRAMMAR.filter((g) => done[`grammar:${g.id}`]).length;
+  const { open, waiting } = usePlus();
+  const locked = open ? [] : CATALOG.grammar.filter((g) => g.level === level);
   return (
     <div>
-      <PageHeader title="Грамматика" subtitle={`Короткие понятные объяснения на русском и упражнения после каждого урока. Пройдено ${total} из ${GRAMMAR.length}.`} />
-      <Segmented className="level-seg" label="Уровень" value={level} onChange={(v) => setParams({ level: v }, { replace: true })} options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
+      <PageHeader title="Грамматика" subtitle={`Короткие понятные объяснения на русском и упражнения после каждого урока. Пройдено ${total} из ${GRAMMAR.length + (open ? 0 : CATALOG.grammar.length)}.`} />
+      <Segmented className="level-seg" label="Уровень" value={level} onChange={(v) => setParams({ level: v }, { replace: true })} options={LEVELS.map((l) => ({ value: l.id, label: open || isFreeLevel(l.id) ? l.id : `${l.id} 🔒` }))} />
+      {locked.length > 0 && !waiting && <PlusBanner title={`Грамматика ${level} — в ${PLUS_NAME}`} text={`${pl(locked.length, 'урок', 'урока', 'уроков')} с объяснениями на русском и упражнениями.`} />}
       <motion.div key={level} className="list" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
         {grammarOf(level).map((g, i) => (
           <Link key={g.id} to={`/grammar/${g.id}`} className="list-row">
@@ -29,6 +33,7 @@ export function GrammarList() {
             <ChevronRight size={18} className="muted" />
           </Link>
         ))}
+        {locked.map((g) => <LockedRow key={g.id} icon={g.icon} title={g.title} sub={g.summary} />)}
       </motion.div>
     </div>
   );
@@ -39,7 +44,7 @@ export function GrammarLesson() {
   const g = GRAMMAR_BY_ID[id];
   const done = useStore((s) => s.done[`grammar:${id}`]);
   const best = useStore((s) => s.best[`grammar:${id}`]);
-  if (!g) return <Navigate to="/grammar" replace />;
+  if (!g) return lockedGrammar(id) ? <PlusGate title={lockedGrammar(id).title} /> : <Navigate to="/grammar" replace />;
   const list = grammarOf(g.level);
   const pos = list.findIndex((x) => x.id === g.id);
   const next = list[pos + 1] || GRAMMAR[GRAMMAR.indexOf(g) + 1];
@@ -96,7 +101,7 @@ export function GrammarLesson() {
 export function GrammarPractice() {
   const { id } = useParams();
   const g = GRAMMAR_BY_ID[id];
-  if (!g) return <Navigate to="/grammar" replace />;
+  if (!g) return lockedGrammar(id) ? <PlusGate title={lockedGrammar(id).title} /> : <Navigate to="/grammar" replace />;
   return (
     <Session
       title={g.title}

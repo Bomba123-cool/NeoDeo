@@ -14,6 +14,7 @@ import { getVoices, onVoices, speak, canSpeak } from '../lib/speech.js';
 import { checkUsername, checkEmail, passwordScore } from '../lib/validate.js';
 import { LEVELS, DAILY_GOALS } from '../data/index.js';
 import { toast } from '../lib/toast.js';
+import { usePremium } from '../lib/premium.js';
 import { cx } from '../lib/utils.js';
 
 const ACCENTS = [
@@ -310,6 +311,8 @@ function PasswordModal({ open, onClose }) {
 function DeleteModal({ open, onClose, onConfirm }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const sub = usePremium().info?.subscription;
+  const paying = sub && ['active', 'trialing', 'past_due'].includes(sub.status) && !sub.cancel_at_period_end;
   return (
     <Modal open={open} onClose={onClose} title="Удалить аккаунт навсегда?"
       actions={<>
@@ -320,6 +323,7 @@ function DeleteModal({ open, onClose, onConfirm }) {
         </button>
       </>}>
       <p>Аккаунт, весь прогресс, результаты и место в рейтинге будут удалены без возможности восстановления.</p>
+      {paying && <p className="field-err">У вас действует подписка NeoDeo Plus. Удаление аккаунта её не отменяет — сначала отмените подписку на странице <Link to="/premium" className="link" onClick={onClose}>NeoDeo Plus</Link>, иначе списания продолжатся.</p>}
       <label className="field"><span>Введите слово <b>УДАЛИТЬ</b> для подтверждения</span>
         <input className="input" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
       </label>

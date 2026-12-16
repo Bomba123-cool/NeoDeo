@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { today, addDays, shuffle, debounce, userTimezone } from './utils.js';
 import { newCard, review } from './srs.js';
-import { WORD, GRAMMAR, TEXTS } from '../data/index.js';
+import { WORD, GRAMMAR, TEXTS, knownWordId } from '../data/index.js';
 import { LANG, saveLang } from '../data/course.js';
 import { levelStart } from './levels.js';
 
@@ -78,7 +78,7 @@ function load() {
     const old = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null');
     if (old && typeof old === 'object') {
       const s = fresh();
-      for (const id of Object.keys(old.known || {})) if (WORD[id]) { s.known[id] = 1; s.srs[id] = newCard(); }
+      for (const id of Object.keys(old.known || {})) if (knownWordId(id)) { s.known[id] = 1; s.srs[id] = newCard(); }
       s.xp = Math.max(0, Math.min(100000, +old.xp || 0));
       s.best = typeof old.best === 'object' && old.best ? { ...old.best } : {};
       if (['A1', 'A2', 'B1', 'B2'].includes(old.level)) s.profile.level = old.level;
@@ -431,7 +431,7 @@ export function mergeProgress(remote) {
   const remoteCourses = { ...(isObj(remote.courses) ? remote.courses : {}), [rLang]: remote };
   setState((s) => {
     const mine = courseOf(s);
-    const cur = remoteCourses[LANG] ? mergeCourse(mine, remoteCourses[LANG], (id) => !!WORD[id]) : mine;
+    const cur = remoteCourses[LANG] ? mergeCourse(mine, remoteCourses[LANG], knownWordId) : mine;
     const courses = { ...(s.courses || {}) };
     for (const [l, c] of Object.entries(remoteCourses)) {
       if (l === LANG || !isObj(c) || !/^[a-z]{2}$/.test(l)) continue;

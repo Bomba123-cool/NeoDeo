@@ -6,7 +6,7 @@ import { Settings, LogOut, Flame, BookOpen, Sparkles, Target, Crown, UserPlus, L
 import { useStore, knownCount, currentStreak } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { accountsEnabled } from '../lib/backend.js';
-import { ACHIEVEMENTS, GOALS, GRAMMAR, TEXTS } from '../data/index.js';
+import { ACHIEVEMENTS, GOALS, GRAMMAR, TEXTS, CATALOG, packInstalled } from '../data/index.js';
 import { PageHeader, LevelBadge, Bar } from '../components/ui.jsx';
 import { FrameTile } from '../components/HomeExtras.jsx';
 import { NewBadge } from '../components/NewBadge.jsx';
@@ -15,6 +15,7 @@ import { Avatar } from '../components/Avatar.jsx';
 import { AvatarPicker } from '../components/AvatarPicker.jsx';
 import { addDays, today, cx, plural } from '../lib/utils.js';
 import { toast } from '../lib/toast.js';
+import { usePremium } from '../lib/premium.js';
 
 function Heatmap({ daily, goal }) {
   const t = today();
@@ -66,6 +67,7 @@ function LevelCard({ xp, name, avatar }) {
 
 export default function Profile() {
   const s = useStore();
+  const plus = !!usePremium().info?.active;
   const { user, profile, signOut } = useAuth();
   const navigate = useNavigate();
   const streak = currentStreak(s);
@@ -93,7 +95,7 @@ export default function Profile() {
         <div className="grow">
           <h2>{user && name ? name : 'Гость'}</h2>
           {user ? (
-            <p className="muted small">{user.email} · <span className="plan"><Crown size={12} /> Бесплатный план</span></p>
+            <p className="muted small">{user.email} · <Link to="/premium" className={cx('plan', plus && 'plan-plus')}><Crown size={12} /> {plus ? 'NeoDeo Plus' : 'Бесплатный план'}</Link></p>
           ) : (
             <p className="muted small">Прогресс хранится только на этом устройстве.</p>
           )}
@@ -125,8 +127,8 @@ export default function Profile() {
       {user && <AvatarPicker open={picker} onClose={() => setPicker(false)} />}
 
       <div className="card mini-progress">
-        <div><b>{GRAMMAR.filter((g) => s.done[`grammar:${g.id}`]).length}/{GRAMMAR.length}</b><span className="muted small">уроков грамматики</span></div>
-        <div><b>{TEXTS.filter((t) => s.done[`text:${t.id}`]).length}/{TEXTS.length}</b><span className="muted small">текстов прочитано</span></div>
+        <div><b>{GRAMMAR.filter((g) => s.done[`grammar:${g.id}`]).length}/{GRAMMAR.length + (packInstalled() ? 0 : CATALOG.grammar.length)}</b><span className="muted small">уроков грамматики</span></div>
+        <div><b>{TEXTS.filter((t) => s.done[`text:${t.id}`]).length}/{CATALOG.texts.length}</b><span className="muted small">текстов прочитано</span></div>
         <div><b>{s.stats.exercises}</b><span className="muted small">упражнений</span></div>
         <div><b>{s.stats.reviews}</b><span className="muted small">повторений</span></div>
         <div><b>×{s.stats.maxCombo || 0}</b><span className="muted small">лучшее комбо</span></div>

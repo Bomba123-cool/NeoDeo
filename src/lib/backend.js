@@ -10,6 +10,8 @@ const KEY_ = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const MODE = URL_ && KEY_ ? 'supabase' : import.meta.env.DEV ? 'mock' : 'off';
 // Подключён ли свой почтовый сервис (Resend). Пока нет — письма не уходят, напоминания копятся в настройках.
 export const emailReady = import.meta.env.VITE_EMAIL_READY === 'true' || MODE === 'mock';
+// Подключена ли оплата (Polar). Пока нет — на странице NeoDeo Plus работают только промокоды.
+export const paymentsReady = import.meta.env.VITE_PAYMENTS_READY === 'true' || MODE === 'mock';
 
 const siteUrl = () => `${location.origin}${location.pathname}`;
 
@@ -31,6 +33,14 @@ export function avatarUrl(avatar) {
 export function humanError(e) {
   const msg = String(e?.message || e || '');
   const code = e?.code || '';
+  if (/promo_invalid/.test(msg)) return 'Такого промокода нет или он уже отключён. Проверьте, нет ли опечатки.';
+  if (/promo_already_used/.test(msg)) return 'Вы уже вводили этот промокод.';
+  if (/promo_exhausted/.test(msg)) return 'Этот промокод уже использовали все, для кого он был создан.';
+  if (/too_many_attempts/.test(msg)) return 'Слишком много попыток ввода промокода. Попробуйте через час.';
+  if (/premium_required/.test(msg)) return 'Этот урок доступен с подпиской NeoDeo Plus.';
+  if (/already_subscribed/.test(msg)) return 'Подписка уже оформлена. Управлять ею можно на странице NeoDeo Plus.';
+  if (/no_customer/.test(msg)) return 'Не нашли оплаченную подписку для этого аккаунта.';
+  if (/payment_unavailable|not_configured/.test(msg)) return 'Оплата сейчас недоступна. Попробуйте позже.';
   if (/user_not_found/.test(msg)) return 'Пользователь с таким именем не найден. Проверьте написание.';
   if (/cannot_friend_self/.test(msg)) return 'Это ваш собственный ник 🙂';
   if (/friend_limit/.test(msg)) return 'Достигнут предел: 200 друзей.';
@@ -237,6 +247,29 @@ function supabaseBackend() {
     async raceRespond(id, accept) { return rpc('race_respond', { p_id: id, accept }); },
 
     /* ----- Админ-панель ----- */
+    /* ----- Подписка NeoDeo Plus ----- */
+    async premiumStatus() { return rpc('premium_status'); },
+    async premiumPack(lang) { return rpc('premium_pack', { p_lang: lang }); },
+    async redeemPromo(code) {
+      const r = await rpc('redeem_promo', { p_code: code });
+      if (r?.error) throw new Error(r.error);
+      return r;
+    },
+    // Оплата и управление подпиской — через функцию сервера (supabase/functions/polar)
+    async payment(action, plan) {
+      const { data, error } = await sb.functions.invoke('polar', { body: { action, plan } });
+      if (error) {
+        let code = '';
+        try { code = (await error.context?.json())?.error || ''; } catch { /* тело не JSON */ }
+        throw new Error(code || error.message);
+      }
+      if (!data?.url || !/^https:\/\//.test(data.url)) throw new Error('payment_unavailable');
+      return data.url;
+    },
+    async adminPromoList() { return rpc('admin_promo_list'); },
+    async adminPromoCreate(note, days, uses) { return rpc('admin_promo_create', { p_note: note, p_days: days, p_max_uses: uses }); },
+    async adminPromoDisable(id) { return rpc('admin_promo_disable', { p_id: id }); },
+
     async adminStatus() { return rpc('admin_status'); },
     async mfaState() {
       const { data, error } = await sb.auth.mfa.listFactors();
@@ -298,6 +331,17 @@ function mockBackend() {
   const err = (message, extra = {}) => Object.assign(new Error(message), extra);
   const need = () => { const u = current(); if (!u) throw err('not authenticated'); return u; };
   const now = () => new Date().toISOString();
+  const mockPremium = (u) => {
+    const subEnd = u.sub ? Date.parse(u.sub.current_period_end) : 0;
+    const promoEnd = u.promo === 'forever' ? Infinity : u.promo || 0;
+    const end = Math.max(subEnd, promoEnd);
+    const active = end > Date.now();
+    return {
+      active, forever: end === Infinity, until: active && end !== Infinity ? new Date(end).toISOString() : null,
+      source: !active ? null : promoEnd >= subEnd ? 'promo' : 'subscription',
+      subscription: u.sub || null, packs: { nl: 'dev', en: 'dev' },
+    };
+  };
   const iso = (ms) => new Date(ms).toISOString();
   const prof = (id) => db.users.find((x) => x.id === id)?.profile || { username: '—' };
   const weekOf = () => { const d = new Date(); const day = (d.getDay() + 6) % 7; d.setDate(d.getDate() - day); return d.toISOString().slice(0, 10); };
@@ -599,6 +643,61 @@ function mockBackend() {
       return delay();
     },
 
+    /* ----- Подписка NeoDeo Plus (для проверки: оплата проходит сразу, промокоды создаёт админ) ----- */
+    async premiumStatus() { return delay(mockPremium(need())); },
+    async premiumPack(lang) {
+      const u = need();
+      if (!mockPremium(u).active) throw err('premium_required');
+      // Платная часть доступна только локальному серверу разработки; в сборку она не попадает
+      if (!import.meta.env.DEV) return null;
+      const mod = lang === 'en' ? await import('virtual:neodeo-pack/en') : await import('virtual:neodeo-pack/nl');
+      return delay({ version: 'dev', data: mod.pack });
+    },
+    async redeemPromo(code) {
+      const u = need();
+      const t = Date.now();
+      u.promoTries = (u.promoTries || []).filter((x) => x > t - 3600e3);
+      if (u.promoTries.length >= 10) throw err('too_many_attempts');
+      u.promoTries.push(t); save();
+      const norm = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const c = (db.promos || []).find((x) => x.code === norm && x.active);
+      if (!c) throw err('promo_invalid');
+      if (c.users.includes(u.profile.username)) throw err('promo_already_used');
+      if (c.uses >= c.max_uses) throw err('promo_exhausted');
+      c.uses += 1; c.users.push(u.profile.username);
+      u.promo = c.days ? Math.max(u.promo || 0, t + c.days * 864e5) : 'forever';
+      save();
+      return delay(mockPremium(u));
+    },
+    async payment(action, plan) {
+      const u = need();
+      if (action === 'checkout') {
+        if (!['month', 'year'].includes(plan)) throw err('bad_plan');
+        u.sub = { status: 'active', interval: plan, cancel_at_period_end: false, current_period_end: new Date(Date.now() + (plan === 'year' ? 365 : 30) * 864e5).toISOString() };
+        save();
+        return delay(`${location.origin}${location.pathname}#/premium?paid=1`);
+      }
+      if (!u.sub) throw err('no_customer');
+      u.sub.cancel_at_period_end = !u.sub.cancel_at_period_end; save();
+      return delay(`${location.origin}${location.pathname}#/premium`);
+    },
+    async adminPromoList() { adminGuard(); return delay([...(db.promos || [])]); },
+    async adminPromoCreate(note, days, uses) {
+      const me = adminGuard();
+      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const code = 'NEO' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => abc[b % 32]).join('');
+      const p = { id: Date.now(), code, note: String(note || '').slice(0, 60), days: days || null, max_uses: uses, uses: 0, active: true, created_at: now(), users: [] };
+      db.promos = [p, ...(db.promos || [])];
+      logAction(me, 'promo_create', { profile: { username: p.note } }, `${days ? `${days} дн.` : 'навсегда'}, до ${uses} чел.`);
+      return delay({ id: p.id, code });
+    },
+    async adminPromoDisable(id) {
+      const me = adminGuard();
+      const p = (db.promos || []).find((x) => x.id === id);
+      if (p?.active) { p.active = false; logAction(me, 'promo_disable', { profile: { username: p.note } }, 'промокод отключён'); }
+      return delay();
+    },
+
     /* ----- Админ-панель (для проверки: админ — аккаунт с почтой admin@…, код 2FA 123456) ----- */
     async adminStatus() {
       const u = need();
@@ -690,6 +789,8 @@ function offBackend() {
     mfaEnroll: off, mfaVerify: off, adminStats: off, adminUsers: off, adminLog: off, adminBan: off, adminClearAvatar: off, adminDelete: off,
     touchPresence: async () => null, friendsList: off, friendSuggestions: off, friendRequest: off, friendRespond: off, friendRemove: off,
     duelsList: off, duelCreate: off, duelPlay: off, duelClose: off, racesList: off, raceCreate: off, raceRespond: off,
+    premiumStatus: async () => ({ active: false }), premiumPack: off, redeemPromo: off, payment: off,
+    adminPromoList: off, adminPromoCreate: off, adminPromoDisable: off,
   };
 }
 

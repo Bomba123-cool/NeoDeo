@@ -11,3 +11,6 @@ supabase/.branches/
 .claude/settings.local.json
 storage/
 coverage/
+
+# Платная часть курса для загрузки на сервер (npm run premium:pack)
+.premium/

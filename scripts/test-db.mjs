@@ -66,7 +66,7 @@ await db.exec(`
   grant execute on function storage.foldername(text) to anon, authenticated, service_role;
 `);
 
-for (const file of ['0001_init.sql', '0003_avatars_admin.sql', '0004_social.sql']) {
+for (const file of ['0001_init.sql', '0003_avatars_admin.sql', '0004_social.sql', '0005_premium.sql']) {
   try {
     await db.exec(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
     ok(`миграция ${file} применяется`);
@@ -411,6 +411,7 @@ const F1 = await signUp('f1@example.test', { username: 'Fenna' });
 const F2 = await signUp('f2@example.test', { username: 'Gerrit' });
 const F3 = await signUp('f3@example.test', { username: 'Hanna' });
 const val = async (role, uid, q, p = []) => one(await as(role, uid, q, p))?.v;
+const privCheck0 = async (role, fn) => one(await db.query(`select has_function_privilege($1, $2, 'execute') as v`, [role, fn])).v;
 
 await fails('гость не видит таблицу друзей', 'anon', null, 'select * from public.friendships', [], /permission denied/);
 await fails('пользователь не читает таблицу друзей напрямую', 'authenticated', F1, 'select * from public.friendships', [], /permission denied/);
@@ -514,6 +515,89 @@ check('после удаления друзей нет', (await val('authenticat
 await as('authenticated', F3, 'select public.delete_account()');
 check('удаление аккаунта стирает заявки', one(await db.query('select count(*)::int as n from public.friendships where requester = $1 or addressee = $1', [F3])).n === 0);
 check('в рейтинге есть общий опыт для рамок', 'total' in (one(await as('anon', null, `select public.leaderboard('all') as v`)).v.rows[0] || { total: 0 }));
+
+// ---------- Подписка NeoDeo Plus и промокоды ----------
+console.log('\nПодписка и промокоды');
+const P1 = await signUp('plus1@example.test', { username: 'Plus_one' });
+const P2 = await signUp('plus2@example.test', { username: 'Plus_two' });
+await db.query(`insert into private.premium_packs (lang, version, data) values ('nl', 'abcdef12', '{"TOPICS_RAW":[{"id":"secret"}]}')`);
+
+for (const t of ['premium_packs', 'subscriptions', 'promo_codes', 'promo_redemptions', 'promo_attempts', 'webhook_events']) {
+  await fails(`таблица private.${t} закрыта для пользователя`, 'authenticated', P1, `select * from private.${t}`, [], /permission denied/);
+}
+await fails('пользователь не может выдать себе подписку', 'authenticated', P1,
+  `insert into private.promo_redemptions (code_id, user_id) values (1, $1)`, [P1], /permission denied/);
+await fails('гость не видит статус подписки', 'anon', null, 'select public.premium_status()', [], /permission denied|not authenticated/);
+let st = await val('authenticated', P1, 'select public.premium_status() as v');
+check('без подписки доступа нет', st.active === false && st.source === null && st.packs.nl === 'abcdef12', JSON.stringify(st));
+await fails('платные уроки без подписки не выдаются', 'authenticated', P1, `select public.premium_pack('nl')`, [], /premium_required/);
+await fails('гостю платные уроки не выдаются', 'anon', null, `select public.premium_pack('nl')`, [], /permission denied/);
+
+// Уведомления Polar может присылать только сервер
+const sub = (o) => JSON.stringify({ id: 'sub_1', status: 'active', customer_id: 'cus_1', product_id: 'prod_m', recurring_interval: 'month',
+  current_period_end: new Date(Date.now() + 30 * 864e5).toISOString(), cancel_at_period_end: false, modified_at: '2026-12-01T10:00:00Z',
+  customer: { external_id: P1 }, ...o });
+await fails('пользователь не может вызвать polar_apply', 'authenticated', P1, 'select public.polar_apply($1, $2, $3)', ['evt_x', 'subscription.active', sub({})], /permission denied/);
+await fails('гость не может вызвать polar_apply', 'anon', null, 'select public.polar_apply($1, $2, $3)', ['evt_x', 'subscription.active', sub({})], /permission denied/);
+check('сервер записывает подписку', (await val('service_role', null, 'select public.polar_apply($1, $2, $3) as v', ['evt_1', 'subscription.active', sub({})])) === 'ok');
+check('повтор того же уведомления пропускается', (await val('service_role', null, 'select public.polar_apply($1, $2, $3) as v', ['evt_1', 'subscription.active', sub({})])) === 'duplicate');
+st = await val('authenticated', P1, 'select public.premium_status() as v');
+check('после оплаты доступ открыт', st.active === true && st.source === 'subscription' && st.subscription?.interval === 'month', JSON.stringify(st));
+const pk = await val('authenticated', P1, `select public.premium_pack('nl') as v`);
+check('подписчик получает платные уроки', pk?.version === 'abcdef12' && pk.data.TOPICS_RAW[0].id === 'secret');
+check('чужая подписка не даёт доступа', (await val('authenticated', P2, 'select public.premium_status() as v')).active === false);
+
+// Старое уведомление, пришедшее позже, не отменяет новое
+await val('service_role', null, 'select public.polar_apply($1, $2, $3) as v', ['evt_2', 'subscription.revoked', sub({ status: 'canceled', ended_at: '2026-11-01T00:00:00Z', modified_at: '2026-11-01T00:00:00Z' })]);
+check('устаревшее уведомление не закрывает доступ', (await val('authenticated', P1, 'select public.premium_status() as v')).active === true);
+// Отмена в конце периода: доступ остаётся до конца оплаченного срока
+await val('service_role', null, 'select public.polar_apply($1, $2, $3) as v', ['evt_3', 'subscription.canceled', sub({ cancel_at_period_end: true, modified_at: '2026-12-02T00:00:00Z' })]);
+st = await val('authenticated', P1, 'select public.premium_status() as v');
+check('после отмены доступ до конца периода', st.active === true && st.subscription.cancel_at_period_end === true);
+await val('service_role', null, 'select public.polar_apply($1, $2, $3) as v', ['evt_4', 'subscription.revoked', sub({ status: 'canceled', ended_at: '2026-12-03T00:00:00Z', modified_at: '2026-12-03T00:00:00Z' })]);
+check('после окончания подписки доступ закрыт', (await val('authenticated', P1, 'select public.premium_status() as v')).active === false);
+await fails('после окончания уроки не выдаются', 'authenticated', P1, `select public.premium_pack('nl')`, [], /premium_required/);
+check('подписка с чужим или неверным id не привязывается',
+  (await val('service_role', null, 'select public.polar_apply($1, $2, $3) as v', ['evt_5', 'subscription.active', sub({ id: 'sub_2', customer: { external_id: 'not-a-uuid' } })])) === 'no_user');
+check('прочие уведомления игнорируются', (await val('service_role', null, 'select public.polar_apply($1, $2, $3) as v', ['evt_6', 'order.paid', sub({})])) === 'ignored');
+
+// Промокоды
+await fails('обычный пользователь не может создать промокод', 'authenticated', P1, `select public.admin_promo_create('x', 30, 1)`, [], /forbidden/);
+await fails('админ без 2FA не может создать промокод', 'authenticated', ADM, `select public.admin_promo_create('x', 30, 1)`, [], /forbidden/);
+AAL = 'aal2';
+await fails('промокод: неверный срок', 'authenticated', ADM, `select public.admin_promo_create('x', 0, 1)`, [], /bad_days/);
+await fails('промокод: слишком много людей', 'authenticated', ADM, `select public.admin_promo_create('x', 30, 1000)`, [], /bad_uses/);
+const fam = await val('authenticated', ADM, `select public.admin_promo_create('Семья', null, 2) as v`);
+const month = await val('authenticated', ADM, `select public.admin_promo_create('Пробный месяц', 30, 1) as v`);
+check('промокод создаётся в формате NEO + 8 символов', /^NEO[A-Z2-9]{8}$/.test(fam.code) && fam.code !== month.code, JSON.stringify(fam));
+const plist = await val('authenticated', ADM, 'select public.admin_promo_list() as v');
+check('админ видит список промокодов', plist.length === 2 && plist.some((c) => c.note === 'Семья' && c.days === null));
+check('создание промокода записано в журнал', (await val('authenticated', ADM, 'select public.admin_log_list() as v')).some((l) => l.action === 'promo_create' && l.target_name === 'Семья'));
+AAL = 'aal1';
+
+const pretty = `${fam.code.slice(0, 3)}-${fam.code.slice(3, 7)}-${fam.code.slice(7).toLowerCase()} `;
+st = await val('authenticated', P1, 'select public.redeem_promo($1) as v', [pretty]);
+check('семейный промокод открывает доступ навсегда (регистр и дефисы не важны)', st.active === true && st.forever === true && st.source === 'promo', JSON.stringify(st));
+const redeem = (uid, code) => val('authenticated', uid, 'select public.redeem_promo($1) as v', [code]);
+check('тот же промокод нельзя ввести дважды', (await redeem(P1, fam.code)).error === 'promo_already_used');
+st = await val('authenticated', P2, 'select public.redeem_promo($1) as v', [month.code]);
+check('промокод на 30 дней', st.active === true && st.forever === false && Math.abs(new Date(st.until) - Date.now() - 30 * 864e5) < 864e5, JSON.stringify(st));
+const P3 = await signUp('plus3@example.test', { username: 'Plus_three' });
+check('исчерпанный промокод не работает', (await redeem(P3, month.code)).error === 'promo_exhausted');
+AAL = 'aal2';
+await val('authenticated', ADM, 'select public.admin_promo_disable($1) as v', [fam.id]);
+AAL = 'aal1';
+check('отключённый промокод не работает', (await redeem(P3, fam.code)).error === 'promo_invalid');
+check('отключение не забирает уже выданный доступ', (await val('authenticated', P1, 'select public.premium_status() as v')).active === true);
+for (let i = 0; i < 8; i++) await redeem(P3, 'NEO-AAAA-AAAA');
+check('после 10 попыток в час ввод кода блокируется', (await redeem(P3, 'NEO-BBBB-BBBB')).error === 'too_many_attempts');
+check('после блокировки доступ так и не открылся', !(await val('authenticated', P3, 'select public.premium_status() as v')).active);
+await fails('гость не может вводить промокоды', 'anon', null, 'select public.redeem_promo($1)', ['NEO-AAAA-AAAA'], /permission denied/);
+await as('authenticated', P1, 'select public.delete_account()');
+check('удаление аккаунта стирает промокоды пользователя', one(await db.query('select count(*)::int as n from private.promo_redemptions where user_id = $1', [P1])).n === 0);
+check('подписка удалённого аккаунта остаётся без владельца', one(await db.query(`select count(*)::int as n from private.subscriptions where id = 'sub_1' and user_id is null`)).n === 1);
+check('новые функции подписки недоступны гостю',
+  !(await privCheck0('anon', 'public.redeem_promo(text)')) && !(await privCheck0('anon', 'public.admin_promo_create(text,integer,integer)')) && !(await privCheck0('authenticated', 'private.premium_until(uuid)')));
 
 const privDefiners = (await db.query(`
   select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace

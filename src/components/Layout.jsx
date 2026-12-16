@@ -4,7 +4,7 @@ import { Avatar } from './Avatar.jsx';
 import { NavLink, Link, useLocation, useMatches, useOutlet, useNavigate } from 'react-router';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
-  House, BookOpen, Repeat2, Puzzle, BookText, Music, Target, Trophy, Settings, Flame, Sparkles, CircleUser, ChevronDown, Check, Hourglass, Swords,
+  House, BookOpen, Repeat2, Puzzle, BookText, Music, Target, Trophy, Settings, Flame, Sparkles, CircleUser, ChevronDown, Check, Hourglass, Swords, Crown,
 } from 'lucide-react';
 import { useStore, currentStreak, dueIds, on, laterCount, getState } from '../lib/store.js';
 import { celebrate } from '../lib/celebrate.js';
@@ -19,9 +19,10 @@ import { switchLanguage } from '../lib/store.js';
 import { cx } from '../lib/utils.js';
 import { startPresence, stopPresence, useSocialCounts, socialTotal } from '../lib/social.js';
 import { NewBadge, markSeen } from './NewBadge.jsx';
+import { usePremium } from '../lib/premium.js';
 
 // Открыл раздел — метка «Новое» пропадает
-const SEEN_BY_PATH = { '/friends': 'friends', '/unfinished': 'unfinished', '/profile': 'levels' };
+const SEEN_BY_PATH = { '/friends': 'friends', '/unfinished': 'unfinished', '/profile': 'levels', '/premium': 'plus' };
 
 const NAV = [
   { to: '/', label: 'Главная', icon: House, end: true, badge: 'rewards' },
@@ -34,6 +35,7 @@ const NAV = [
   { to: '/friends', label: 'Вызов друзьям', short: 'Друзья', icon: Swords, badge: 'social', isNew: 'friends' },
   { to: '/challenge', label: 'Вызов дня', icon: Target },
   { to: '/leaders', label: 'Рейтинг', icon: Trophy },
+  { to: '/premium', label: 'NeoDeo Plus', icon: Crown, badge: 'plus', isNew: 'plus' },
 ];
 const TABS = [NAV[0], NAV[1], NAV[2], NAV.find((n) => n.to === '/friends'), { to: '/profile', label: 'Профиль', icon: CircleUser }];
 
@@ -157,7 +159,9 @@ export function Root() {
   const s = useApplySettings();
   const matches = useMatches();
   const outlet = useOutlet();
-  const layoutKey = matches[1]?.id || 'root';
+  // Когда скачались уроки NeoDeo Plus, страницы монтируются заново и показывают их
+  const tick = usePremium().tick;
+  const layoutKey = `${matches[1]?.id || 'root'}:${tick}`;
   const reduced = s.motion === 'reduced' ? 'always' : s.motion === 'full' ? 'never' : 'user';
   return (
     <MotionConfig reducedMotion={reduced}>
@@ -215,6 +219,7 @@ export function MainLayout() {
   const social = socialTotal(useSocialCounts());
   const myXp = useStore((s) => s.xp);
   const rewards = useStore(rewardsWaiting);
+  const plus = !!usePremium().info?.active;
   useEnsureQuests();
   const { pathname } = useLocation();
   useEffect(() => { const id = SEEN_BY_PATH[pathname]; if (id) markSeen(id); }, [pathname]);
@@ -239,6 +244,7 @@ export function MainLayout() {
               {badge === 'later' && unfinished > 0 && <span className="badge badge-soft">{unfinished}</span>}
               {badge === 'social' && social > 0 && <span className="badge badge-hot">{social}</span>}
               {badge === 'rewards' && rewards > 0 && <span className="badge badge-gift" title="Награды ждут на главной">🎁 {rewards}</span>}
+              {badge === 'plus' && plus && <span className="badge badge-soft">✓</span>}
             </NavLink>
           ))}
         </nav>

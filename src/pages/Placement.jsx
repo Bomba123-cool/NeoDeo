@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { GraduationCap, ArrowRight, HelpCircle } from 'lucide-react';
-import { LEVELS, PLACEMENT, PLACEMENT_PASS, GAPS, topicsOf, levelInfo } from '../data/index.js';
+import { LEVELS, PLACEMENT, PLACEMENT_PASS, GAPS, topicsOf, levelInfo, isFreeLevel, packInstalled, placementWords } from '../data/index.js';
 import { pickFresh, updateProfile, markDone, addXP } from '../lib/store.js';
 import { ChoiceItem } from '../exercises/items.jsx';
 import { SessionTop } from '../exercises/Session.jsx';
@@ -21,6 +21,11 @@ function bank(level) {
   for (const [q, a, wrong, ru] of GAPS[level]) {
     if (grammar.has(qKey(q)) || used.has(a.toLowerCase())) continue;
     grammar.set(qKey(q), { q, a, opts: [a, ...wrong], hint: ru });
+  }
+  // Для B1–B2 без подписки — открытая выборка слов этих уровней (см. data/split.js)
+  if (!isFreeLevel(level) && !packInstalled()) {
+    const list = placementWords(level);
+    return { grammar: [...grammar.values()], words: list.map((w) => ({ w, others: list.filter((x) => x.id !== w.id) })) };
   }
   const words = topicsOf(level).flatMap((t) => t.words.map((w) => ({ w, others: t.words.filter((x) => x.id !== w.id) })));
   return { grammar: [...grammar.values()], words };

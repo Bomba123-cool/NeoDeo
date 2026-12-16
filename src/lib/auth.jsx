@@ -6,6 +6,7 @@ import {
   setOnboarded, resetAll, DEFAULT_SETTINGS,
 } from './store.js';
 import { toast } from './toast.js';
+import { refreshPremium } from './premium.js';
 import { debounce } from './utils.js';
 import { LANG } from '../data/course.js';
 
@@ -71,11 +72,13 @@ export function AuthProvider({ children }) {
       const u = await backend.getUser();
       if (!alive) return;
       setUser(u);
+      refreshPremium(u);
       if (u) await afterLogin(u);
       if (alive) setReady(true);
     });
     const off = backend.onAuth((u, event) => {
       setUser(u);
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') refreshPremium(u);
       if (event === 'PASSWORD_RECOVERY') setRecovery(true);
       if (u) afterLogin(u);
       else { syncedFor.current = null; setProfile(null); }

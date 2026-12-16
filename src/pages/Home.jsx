@@ -1,11 +1,12 @@
 // Главная: цель дня, серия, что учить дальше
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
-import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Music, Trophy, GraduationCap, Hourglass, Swords } from 'lucide-react';
+import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Music, Trophy, GraduationCap, Hourglass, Swords, Crown } from 'lucide-react';
 import { useStore, todayXP, currentStreak, dueIds, knownCount, laterCount } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { Ring, Bar, LevelBadge } from '../components/ui.jsx';
-import { TOPICS, topicsOf, grammarOf, textsOf, levelInfo, ACHIEVEMENTS, WORDS } from '../data/index.js';
+import { TOPICS, topicsOf, grammarOf, textsOf, levelInfo, ACHIEVEMENTS, WORDS, CATALOG, isFreeLevel, packInstalled } from '../data/index.js';
+import { LockedTopicCard } from '../components/Plus.jsx';
 import { greeting, pl, plural, addDays, today, cx } from '../lib/utils.js';
 import { accountsEnabled } from '../lib/backend.js';
 import { LANG, COURSE } from '../data/course.js';
@@ -24,6 +25,10 @@ export function topicProgress(s, t) {
 function nextStep(s) {
   const level = s.profile.level || 'A1';
   const due = dueIds(s).length;
+  if (!isFreeLevel(level) && !packInstalled()) {
+    if (due) return { to: '/review', icon: Repeat2, title: `Повторить ${pl(due, 'слово', 'слова', 'слов')}`, text: 'Закрепите изученное.', cta: 'Повторить' };
+    return { to: '/premium', icon: Crown, emoji: '👑', title: `Уровень ${level} — в NeoDeo Plus`, text: 'Темы, грамматика, тексты и песни уровней B1–B2 открываются с подпиской. Уровни A1–A2 остаются бесплатными.', cta: 'Подробнее' };
+  }
   if (due >= 5) return { to: '/review', icon: Repeat2, title: `Повторить ${pl(due, 'слово', 'слова', 'слов')}`, text: 'Интервальное повторение закрепит слова в долгой памяти.', cta: 'Повторить' };
   const topic = topicsOf(level).find((t) => topicProgress(s, t) < 0.8);
   const lesson = grammarOf(level).find((g) => !s.done[`grammar:${g.id}`]);
@@ -196,8 +201,11 @@ export default function Home() {
       <motion.h2 variants={rise} className="section-title">Темы уровня {level}</motion.h2>
       <motion.div variants={rise} className="topic-grid">
         {topicsOf(level).map((t) => <TopicCard key={t.id} t={t} s={s} />)}
+        {!packInstalled() && CATALOG.topics.filter((t) => t.level === level).map((t) => <LockedTopicCard key={t.id} t={t} />)}
       </motion.div>
-      <p className="muted small center mt">Всего в курсе {TOPICS.length} тем и {WORDS.length} слов.</p>
+      <p className="muted small center mt">
+        Всего в курсе {TOPICS.length + (packInstalled() ? 0 : CATALOG.topics.length)} тем и {WORDS.length + (packInstalled() ? 0 : CATALOG.topics.reduce((n, t) => n + t.count, 0))} слов.
+      </p>
     </motion.div>
   );
 }

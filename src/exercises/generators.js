@@ -1,5 +1,5 @@
 // Генераторы заданий для разных упражнений
-import { WORDS, WORD, SENTENCES, GAPS, LEVEL_IDS, wordsOf } from '../data/index.js';
+import { WORDS, WORD, SENTENCES, GAPS, LEVEL_IDS, FREE_LEVELS, wordsOf } from '../data/index.js';
 import { pickFresh, getState } from '../lib/store.js';
 import { shuffle, sample, seeded } from '../lib/utils.js';
 import { COURSE, LANG } from '../data/course.js';
@@ -154,10 +154,11 @@ export function practiceKnownItems(n = 10) {
 }
 
 /* ---------- Вызов дня: одинаковые задания для всех ---------- */
+// Только бесплатные уровни: у подписчиков и у остальных задания должны совпадать
 export const CHALLENGE_LEN = 10;
 export function challengeItems(day, rnd) {
-  const words = shuffle(WORDS.filter((w) => w.nl.split(' ').length <= 3), rnd).slice(0, 7);
-  const gaps = shuffle(LEVEL_IDS.flatMap((l) => GAPS[l]), rnd).slice(0, 3);
+  const words = shuffle(WORDS.filter((w) => FREE_LEVELS.includes(w.level) && w.nl.split(' ').length <= 3), rnd).slice(0, 7);
+  const gaps = shuffle(FREE_LEVELS.flatMap((l) => GAPS[l]), rnd).slice(0, 3);
   const items = [
     ...words.map((w, i) => ({ ...wordChoice(w, i % 2 ? 'ru2nl' : 'nl2ru', rnd), wordId: null })),
     ...gaps.map(([q, a, wrong, ru]) => ({

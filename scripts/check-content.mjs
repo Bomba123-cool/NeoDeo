@@ -20,8 +20,13 @@ if (!LANGS.includes(only)) { console.error(`Неизвестный язык ${on
 const mem = { 'neodeo:lang': only };
 globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
 
-const { TOPICS, WORDS, SENTENCES, GAPS, PLACEMENT, GRAMMAR, TEXTS, LEVEL_IDS, ACHIEVEMENTS, GOALS } = await import('../src/data/index.js');
-const { SONGS } = only === 'nl' ? await import('../src/data/songs.js') : { SONGS: [] };
+await import('./lib/use-course.mjs');
+const { TOPICS, WORDS, SENTENCES, GAPS, PLACEMENT, GRAMMAR, TEXTS, SONGS, LEVEL_IDS, ACHIEVEMENTS, GOALS, installPack, CATALOG, FREE_LEVELS, knownWordId } = await import('../src/data/index.js');
+// Проверяем весь курс: бесплатную часть и платную (NeoDeo Plus)
+const { pack } = await import(`virtual:neodeo-course/${only}`);
+const freeWordIds = WORDS.map((w) => w.id);
+const catalogOk = CATALOG.topics.every((t) => !TOPICS.some((x) => x.id === t.id));
+if (!installPack(pack)) { console.error('Не удалось подключить платную часть курса'); process.exit(1); }
 
 const errors = [];
 const warn = [];
@@ -168,6 +173,20 @@ for (const l of LEVEL_IDS) for (const x of SENTENCES[l] || []) {
     if (r !== 100) err(`произношение ${l}`, `вариант «${a}» для «${x.nl}» засчитывается только на ${r}%`);
   }
 }
+
+// ---------- Бесплатная и платная части (NeoDeo Plus) ----------
+if (!catalogOk) err('подписка', 'тема из витрины платных уроков есть и в бесплатной части');
+for (const id of freeWordIds) if (!FREE_LEVELS.includes(id && WORDS.find((w) => w.id === id)?.level)) err('подписка', `слово ${id} платного уровня попало в бесплатную часть`);
+for (const w of WORDS) if (!knownWordId(w.id)) err('подписка', `knownWordId не узнаёт ${w.id}`);
+if (knownWordId('no-such-topic:0') || knownWordId(`${CATALOG.topics[0]?.id}:9999`)) err('подписка', 'knownWordId принимает несуществующее слово');
+for (const [l, list] of Object.entries(CATALOG.placementWords)) {
+  if (list.length < 12) err('подписка', `для теста на уровень ${l} мало слов (${list.length})`);
+  for (const [id, nl] of list) {
+    const w = WORDS.find((x) => x.id === id);
+    if (!w || w.nl !== nl || w.level !== l) err('подписка', `слово для теста ${l} не совпадает с курсом: ${id}`);
+  }
+}
+for (const t of CATALOG.topics) if (TOPICS.find((x) => x.id === t.id)?.words.length !== t.count) err('подписка', `витрина: неверное число слов в теме ${t.id}`);
 
 // ---------- Итог ----------
 const count = {

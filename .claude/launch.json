@@ -30,6 +30,17 @@
         "dev"
       ],
       "port": 5173
+    },
+    {
+      "name": "neodeo-live",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_PAYMENTS_READY=true",
+        "npm",
+        "run",
+        "dev"
+      ],
+      "port": 5173
     }
   ]
 }
