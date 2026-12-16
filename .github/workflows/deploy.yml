@@ -45,6 +45,18 @@ jobs:
           VITE_PAYMENTS_READY: ${{ vars.VITE_PAYMENTS_READY }}
       - name: Платных уроков нет в сборке
         run: npm run test:bundle
+      # Публикация на Cloudflare Pages (neodeo.nl). Шаг включается, когда в
+      # Settings → Secrets and variables → Actions есть переменная
+      # CLOUDFLARE_ACCOUNT_ID и секрет CLOUDFLARE_API_TOKEN (право Pages: Edit).
+      - name: Публикация на Cloudflare Pages
+        if: vars.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.175.0'
+          preCommands: npx -y wrangler@4.175.0 pages project create neodeo --production-branch=main || true
+          command: pages deploy dist --project-name=neodeo --branch=main --commit-dirty=true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
