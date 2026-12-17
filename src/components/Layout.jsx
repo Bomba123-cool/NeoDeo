@@ -20,8 +20,8 @@ import { cx } from '../lib/utils.js';
 import { startPresence, stopPresence, useSocialCounts, socialTotal } from '../lib/social.js';
 import { NewBadge, markSeen } from './NewBadge.jsx';
 import { usePremium } from '../lib/premium.js';
-import { UiLangMenu } from './UiLang.jsx';
-import { t } from '../i18n/index.js';
+import { UiLangMenu, UiLangOptions } from './UiLang.jsx';
+import { t, UI_LANG } from '../i18n/index.js';
 
 // Открыл раздел — метка «Новое» пропадает
 const SEEN_BY_PATH = { '/friends': 'friends', '/unfinished': 'unfinished', '/profile': 'levels', '/premium': 'plus' };
@@ -42,7 +42,8 @@ const NAV = [
 const TABS = [NAV[0], NAV[1], NAV[2], NAV.find((n) => n.to === '/friends'), { to: '/profile', label: t('Профиль'), icon: CircleUser }];
 
 // Переключатель изучаемого языка
-function LangSwitch({ compact }) {
+// Курс; в верхней панели телефона (withUi) — и язык сайта в том же меню, чтобы панель поместилась
+function LangSwitch({ compact, withUi }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -54,20 +55,22 @@ function LangSwitch({ compact }) {
   }, [open]);
   return (
     <div className={cx('lang-switch', compact && 'compact')}>
-      <button type="button" className="lang-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={t('Изучаемый язык')}>
+      <button type="button" className="lang-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={withUi ? `${t('Изучаемый язык')} · ${t('Язык сайта')}` : t('Изучаемый язык')}>
         <span className="lang-flag" aria-hidden="true">{COURSE.flag}</span>
         {!compact && <span>{COURSE.name}</span>}
-        <ChevronDown size={15} />
+        {withUi ? <span className="lang-code">{UI_LANG.short}</span> : <ChevronDown size={15} />}
       </button>
       <AnimatePresence>
         {open && (
           <motion.div className="lang-menu" role="menu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }}>
-            {Object.values(COURSES).map((c) => (
+            {withUi && Object.keys(COURSES).length > 1 && <span className="lang-menu-title muted small">{t('Изучаемый язык')}</span>}
+            {(!withUi || Object.keys(COURSES).length > 1) && Object.values(COURSES).map((c) => (
               <button key={c.id} type="button" role="menuitemradio" aria-checked={c.id === LANG} className={cx('lang-opt', c.id === LANG && 'on')} onClick={() => { setOpen(false); switchLanguage(c.id); }}>
                 <span className="lang-flag" aria-hidden="true">{c.flag}</span>{c.name}
                 {c.id === LANG && <Check size={15} />}
               </button>
             ))}
+            {withUi && <UiLangOptions onPick={() => setOpen(false)} />}
           </motion.div>
         )}
       </AnimatePresence>
@@ -264,8 +267,7 @@ export function MainLayout() {
 
       <header className="topbar">
         <Logo />
-        <LangSwitch compact />
-        <UiLangMenu compact />
+        <LangSwitch compact withUi />
         <Stats />
         <Link to="/settings" className="icon-btn icon-btn-sm" aria-label={t('Настройки')}><Settings size={18} /></Link>
       </header>

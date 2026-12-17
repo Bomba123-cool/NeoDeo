@@ -1215,3 +1215,6 @@ td[lang='nl'] { font-weight: 600; }
 .lang-row .lang-switch { margin: 0; }
 .lang-row .lang-switch:first-child { flex: 1; min-width: 0; }
 .onb-ui-lang { display: flex; justify-content: center; margin-bottom: 14px; }
+.lang-btn .lang-code { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); }
+.lang-menu .lang-opt + .lang-menu-title { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.topbar .lang-switch.compact .lang-menu { left: 0; right: auto; }

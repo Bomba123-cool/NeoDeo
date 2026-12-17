@@ -13,6 +13,7 @@ export default {
   "Рейтинг": "Leaderboard",
   "Профиль": "Profile",
   "Изучаемый язык": "Language you're learning",
+  "Язык сайта": "Site language",
   "NeoDeo — на главную": "NeoDeo — go to home page",
   "Дней подряд": "Day streak",
   "Опыт": "Experience",

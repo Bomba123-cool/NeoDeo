@@ -23,7 +23,23 @@ export function UiLangChoice({ className, onPick }) {
   );
 }
 
-// Выпадающее меню в боковой и верхней панели
+// Пункты меню «Язык сайта» (здесь и в общем меню верхней панели на телефоне)
+export function UiLangOptions({ onPick }) {
+  return (
+    <>
+      <span className="lang-menu-title muted small">{t('Язык сайта')}</span>
+      {LIST.map((l) => (
+        <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === UI} lang={l.id} className={cx('lang-opt', l.id === UI && 'on')}
+          onClick={() => { onPick?.(); switchUi(l.id, window.location.hash); }}>
+          <span className="lang-flag" aria-hidden="true">{l.flag}</span>{l.name}
+          {l.id === UI && <Check size={15} />}
+        </button>
+      ))}
+    </>
+  );
+}
+
+// Выпадающее меню в боковой панели
 export function UiLangMenu({ compact }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -45,14 +61,7 @@ export function UiLangMenu({ compact }) {
       <AnimatePresence>
         {open && (
           <motion.div className="lang-menu" role="menu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }}>
-            <span className="lang-menu-title muted small">{t('Язык сайта')}</span>
-            {LIST.map((l) => (
-              <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === UI} lang={l.id} className={cx('lang-opt', l.id === UI && 'on')}
-                onClick={() => { setOpen(false); switchUi(l.id, window.location.hash); }}>
-                <span className="lang-flag" aria-hidden="true">{l.flag}</span>{l.name}
-                {l.id === UI && <Check size={15} />}
-              </button>
-            ))}
+            <UiLangOptions onPick={() => setOpen(false)} />
           </motion.div>
         )}
       </AnimatePresence>
