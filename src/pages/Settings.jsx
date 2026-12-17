@@ -18,6 +18,7 @@ import { usePremium } from '../lib/premium.js';
 import { cx } from '../lib/utils.js';
 import { t, UI } from '../i18n/index.js';
 import { UiLangChoice } from '../components/UiLang.jsx';
+import { useMfaGate } from '../components/MfaGate.jsx';
 
 const ACCENTS = [
   { id: 'orange', name: t('Оранжевый') }, { id: 'blue', name: t('Синий') }, { id: 'green', name: t('Зелёный') },
@@ -259,10 +260,12 @@ export default function Settings() {
 function AccountField({ kind, initial, onSaved }) {
   const [v, setV] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const mfa = useMfaGate();
+  const needCode = kind === 'email' && mfa.need;
   const err = v && v !== initial ? (kind === 'username' ? checkUsername(v) : checkEmail(v)) : '';
   const save = async (e) => {
     e.preventDefault();
-    if (err || !v || v === initial) return;
+    if (err || !v || v === initial || (needCode && !mfa.ready)) return;
     setBusy(true);
     try {
       if (kind === 'username') {
@@ -271,6 +274,7 @@ function AccountField({ kind, initial, onSaved }) {
         onSaved?.(v.trim());
         toast(t('Имя изменено'), { kind: 'success' });
       } else {
+        await mfa.confirm();
         await backend.updateEmail(v.trim());
         toast(t('Мы отправили письмо для подтверждения нового адреса'), { kind: 'success', ms: 6000 });
         setV('');
@@ -282,8 +286,9 @@ function AccountField({ kind, initial, onSaved }) {
     <form className="inline-form" onSubmit={save}>
       <input className={cx('input', err && 'invalid')} value={v} onChange={(e) => setV(e.target.value)} placeholder={kind === 'email' ? t('Новая почта') : ''}
         type={kind === 'email' ? 'email' : 'text'} autoComplete={kind === 'email' ? 'email' : 'nickname'} maxLength={kind === 'email' ? 254 : 20} aria-label={kind === 'email' ? t('Новая почта') : t('Имя пользователя')} />
-      <button type="submit" className="btn btn-secondary" disabled={!!err || !v || v === initial || busy}>{kind === 'email' ? <Mail size={16} /> : null}{t('Сохранить')}</button>
+      <button type="submit" className="btn btn-secondary" disabled={!!err || !v || v === initial || busy || (needCode && !mfa.ready)}>{kind === 'email' ? <Mail size={16} /> : null}{t('Сохранить')}</button>
       {err && <span className="field-err">{err}</span>}
+      {kind === 'email' && v && v !== initial && mfa.field}
     </form>
   );
 }
@@ -292,12 +297,13 @@ function PasswordModal({ open, onClose }) {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
+  const mfa = useMfaGate();
   const sc = passwordScore(pw);
   const submit = async (e) => {
     e.preventDefault();
-    if (!sc.ok || pw !== pw2) return;
+    if (!sc.ok || pw !== pw2 || !mfa.ready) return;
     setBusy(true);
-    try { await backend.updatePassword(pw); toast(t('Пароль изменён'), { kind: 'success' }); setPw(''); setPw2(''); onClose(); }
+    try { await mfa.confirm(); await backend.updatePassword(pw); toast(t('Пароль изменён'), { kind: 'success' }); setPw(''); setPw2(''); onClose(); }
     catch (ex) { toast(humanError(ex), { kind: 'error' }); }
     setBusy(false);
   };
@@ -311,7 +317,8 @@ function PasswordModal({ open, onClose }) {
         <label className="field"><span>{t('Повторите пароль')}</span>
           <input className={cx('input', pw2 && pw2 !== pw && 'invalid')} type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" maxLength={72} required />
         </label>
-        <button type="submit" className="btn btn-primary btn-block" disabled={!sc.ok || pw !== pw2 || busy}>{t('Сохранить пароль')}</button>
+        {mfa.field}
+        <button type="submit" className="btn btn-primary btn-block" disabled={!sc.ok || pw !== pw2 || busy || !mfa.ready}>{t('Сохранить пароль')}</button>
       </form>
     </Modal>
   );

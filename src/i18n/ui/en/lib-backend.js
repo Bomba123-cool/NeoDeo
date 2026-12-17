@@ -41,5 +41,6 @@ export default {
   "Ссылка устарела или уже использована. Запросите новую.": "This link has expired or has already been used. Request a new one.",
   "Нет соединения с сервером. Проверьте интернет.": "Can't connect to the server. Check your internet connection.",
   "Сессия истекла. Войдите снова.": "Your session has expired. Please sign in again.",
+  "Введите код из приложения для кодов: без него пароль и почту сменить нельзя.": "Enter the code from your authenticator app: the password and email can’t be changed without it.",
   "Что-то пошло не так. Попробуйте ещё раз.": "Something went wrong. Please try again.",
 };

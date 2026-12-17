@@ -57,6 +57,7 @@ export function humanError(e) {
   if (/cannot_target_self/.test(msg)) return t('Это действие нельзя применить к своему аккаунту.');
   if (/cannot_target_admin/.test(msg)) return t('Это действие нельзя применить к администратору.');
   if (/not_found/.test(msg)) return t('Пользователь не найден — возможно, он уже удалён.');
+  if (/insufficient_aal|AAL2/i.test(msg) || e?.code === 'insufficient_aal') return t('Введите код из приложения для кодов: без него пароль и почту сменить нельзя.');
   if (/totp|mfa|factor/i.test(msg) && /invalid|incorrect|wrong/i.test(msg)) return t('Неверный код. Введите 6 цифр из приложения — код меняется каждые 30 секунд.');
   if (/payload too large|exceeded the maximum|too_big/i.test(msg)) return t('Картинка слишком большая. Выберите другое фото.');
   if (/mime type|not_image|invalid_image/i.test(msg)) return t('Этот файл не похож на фото. Подойдут JPEG, PNG, WebP или HEIC.');

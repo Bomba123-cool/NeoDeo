@@ -11,6 +11,7 @@ import { PasswordMeter } from './Settings.jsx';
 import { toast } from '../lib/toast.js';
 import { cx, debounce } from '../lib/utils.js';
 import { t } from '../i18n/index.js';
+import { useMfaGate } from '../components/MfaGate.jsx';
 
 function PasswordInput({ value, onChange, autoComplete, label = t('Пароль'), invalid, name }) {
   const [show, setShow] = useState(false);
@@ -221,12 +222,13 @@ function UpdateForm() {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
+  const mfa = useMfaGate();
   const sc = passwordScore(pw);
   const submit = async (e) => {
     e.preventDefault();
-    if (!sc.ok || pw !== pw2 || busy) return;
+    if (!sc.ok || pw !== pw2 || busy || !mfa.ready) return;
     setBusy(true);
-    try { await backend.updatePassword(pw); setRecovery(false); toast(t('Пароль обновлён'), { kind: 'success' }); navigate('/'); }
+    try { await mfa.confirm(); await backend.updatePassword(pw); setRecovery(false); toast(t('Пароль обновлён'), { kind: 'success' }); navigate('/'); }
     catch (ex) { toast(humanError(ex), { kind: 'error' }); }
     setBusy(false);
   };
@@ -235,7 +237,8 @@ function UpdateForm() {
       <PasswordInput value={pw} onChange={setPw} autoComplete="new-password" label={t('Новый пароль')} />
       {pw && <PasswordMeter sc={sc} />}
       <PasswordInput value={pw2} onChange={setPw2} autoComplete="new-password" label={t('Повторите пароль')} invalid={pw2 && pw2 !== pw} />
-      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={!sc.ok || pw !== pw2 || busy}>{t('Сохранить пароль')}</button>
+      {mfa.field}
+      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={!sc.ok || pw !== pw2 || busy || !mfa.ready}>{t('Сохранить пароль')}</button>
     </form>
   );
 }
