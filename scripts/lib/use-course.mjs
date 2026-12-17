@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 
 registerHooks({
   resolve(spec, ctx, next) {
-    const m = spec.match(/^virtual:neodeo-(?:course|pack)\/(nl|en)$/);
+    const m = spec.match(/^virtual:neodeo-(?:course|pack)\/((?:nl|en)(?:-(?:uk|en))?)$/);
     if (m) return { url: new URL(`./virtual-course.mjs?lang=${m[1]}`, import.meta.url).href, shortCircuit: true };
     return next(spec, ctx);
   },

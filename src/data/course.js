@@ -1,15 +1,18 @@
 // Какой язык учит пользователь. Выбор хранится в localStorage; при смене языка
 // страница перезагружается, и data/index.js подгружает нужный курс целиком.
+// Язык объяснений (интерфейса) — отдельно, см. i18n/index.js.
+import { UI, t } from '../i18n/index.js';
+
 const KEY = 'neodeo:lang';
 
-export const COURSES = {
+const ALL = {
   nl: {
     id: 'nl',
     flag: '🇳🇱',
-    name: 'Нидерландский',
-    acc: 'нидерландский',        // учить (что?)
-    adv: 'по-нидерландски',
-    prep: 'на нидерландском',
+    name: t('Нидерландский'),
+    acc: t('нидерландский'),        // учить (что?)
+    adv: t('по-нидерландски'),
+    prep: t('на нидерландском'),
     speech: 'nl-NL',
     articles: true,               // de/het перед существительными
     music: true,
@@ -18,16 +21,20 @@ export const COURSES = {
   en: {
     id: 'en',
     flag: '🇬🇧',
-    name: 'Английский',
-    acc: 'английский',
-    adv: 'по-английски',
-    prep: 'на английском',
+    name: t('Английский'),
+    acc: t('английский'),
+    adv: t('по-английски'),
+    prep: t('на английском'),
     speech: 'en-GB',
     articles: false,
     music: false,
     greeting: ['Good night', 'Good morning', 'Good afternoon', 'Good evening'],
   },
 };
+
+// Курсы, доступные на языке интерфейса: с английского учат только нидерландский
+export const COURSES_FOR = { ru: ['nl', 'en'], uk: ['nl', 'en'], en: ['nl'] };
+export const COURSES = Object.fromEntries(COURSES_FOR[UI].map((id) => [id, ALL[id]]));
 
 function readLang() {
   try {
@@ -38,6 +45,10 @@ function readLang() {
 
 export const LANG = readLang();
 export const COURSE = COURSES[LANG];
+
+// Ключ курса с учётом языка объяснений: так называются платные пакеты на сервере
+// (nl, en — с русского, как было до появления других языков; nl-uk, en-uk, nl-en)
+export const PACK_KEY = UI === 'ru' ? LANG : `${LANG}-${UI}`;
 
 // Был ли язык выбран явно (для первого запуска)
 export const langChosen = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };

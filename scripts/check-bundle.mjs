@@ -2,6 +2,7 @@
 // Запуск после сборки: npm run build && npm run test:bundle
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { COURSE_KEYS } from '../src/data/localize.js';
 
 const dist = new URL('../dist/', import.meta.url).pathname;
 const files = [];
@@ -23,9 +24,13 @@ const strings = (obj, acc = new Set()) => {
 };
 
 let failed = 0;
-for (const lang of ['nl', 'en']) {
-  const { free, catalog, pack } = await import(`./lib/virtual-course.mjs?lang=${lang}`);
-  const open = new Set([...strings(free), ...strings(catalog)]);
+// Открытые строки всех вариантов курса: в платном пакете с переводом могут остаться
+// русские исходники (для подбора картинок), которые в русском варианте и так открыты
+const courses = {};
+for (const lang of COURSE_KEYS) courses[lang] = await import(`./lib/virtual-course.mjs?lang=${lang}`);
+const open = new Set(Object.values(courses).flatMap(({ free, catalog }) => [...strings(free), ...strings(catalog)]));
+for (const lang of COURSE_KEYS) {
+  const { free, pack } = courses[lang];
   const secret = [...strings(pack)].filter((s) => ![...open].some((o) => o.includes(s)));
   const control = [...strings(free)].slice(0, 50);
   const seen = control.filter((s) => site.includes(s)).length;

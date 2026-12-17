@@ -11,10 +11,11 @@ import { sfx } from '../lib/sounds.js';
 import { stopSpeaking } from '../lib/speech.js';
 import { LANG } from '../data/course.js';
 import { fmtTime, cx, plural } from '../lib/utils.js';
+import { t } from '../i18n/index.js';
 
 export function Session({
   title, back, make, srs = false, storeKey, xpPer = 10, retryMistakes = true, timer = false,
-  onFinish, resultExtra, doneTo, doneLabel = 'Готово', emptyText = 'Здесь пока нет заданий.',
+  onFinish, resultExtra, doneTo, doneLabel = t('Готово'), emptyText = t('Здесь пока нет заданий.'),
   later = true, // можно ли отложить упражнение в «Незаконченное» (вызов дня — нельзя)
   canRetry = true, // кнопка «Ещё раз» на итогах (в дуэли результат отправляется один раз)
   countReviews = false, // ответы считаются повторениями слов (для статистики и заданий дня)
@@ -187,7 +188,7 @@ export function Session({
     return (
       <div className="session">
         <SessionTop title={title} onClose={close} value={0} />
-        <div className="session-body center"><p className="muted">{emptyText}</p><Link to={back || '/'} className="btn btn-secondary">Назад</Link></div>
+        <div className="session-body center"><p className="muted">{emptyText}</p><Link to={back || '/'} className="btn btn-secondary">{t('Назад')}</Link></div>
       </div>
     );
   }
@@ -198,11 +199,11 @@ export function Session({
         <motion.div className="result-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
           <div className="eyebrow">{title}</div>
           <span className="shelved-icon"><Hourglass size={40} /></span>
-          <h2>Отложили на потом</h2>
-          <p className="muted">Задания на произношение ждут вас в разделе «Незаконченное». Вернитесь к ним, когда сможете говорить вслух.</p>
+          <h2>{t('Отложили на потом')}</h2>
+          <p className="muted">{t('Задания на произношение ждут вас в разделе «Незаконченное». Вернитесь к ним, когда сможете говорить вслух.')}</p>
           <div className="row gap-s wrap center">
-            <Link to={back || '/'} className="btn btn-secondary">Назад</Link>
-            <Link to="/unfinished" className="btn btn-primary">К незаконченному <ArrowRight size={16} /></Link>
+            <Link to={back || '/'} className="btn btn-secondary">{t('Назад')}</Link>
+            <Link to="/unfinished" className="btn btn-primary">{t('К незаконченному')} <ArrowRight size={16} /></Link>
           </div>
         </motion.div>
       </div>
@@ -226,7 +227,7 @@ export function Session({
           <>
             <AnimatePresence>
               {combo >= 3 && (
-                <motion.span key="combo" className="combo-chip" title="Правильных ответов подряд"
+                <motion.span key="combo" className="combo-chip" title={t('Правильных ответов подряд')}
                   initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }}>
                   <motion.span key={combo} className="combo-n" initial={{ scale: 1.7 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 14 }}>
                     <Flame size={14} />×{combo}
@@ -247,11 +248,11 @@ export function Session({
             exit={{ opacity: 0, x: -24, transition: { duration: 0.16 } }}
           >
             <div className={cx('item-anim', phase === 'feedback' && fb && (fb.ok ? 'is-ok' : 'is-bad'))}>
-              {item.title && <div className="item-title">{item.retry && <span className="retry-tag">Повтор ошибки</span>}{item.title}</div>}
+              {item.title && <div className="item-title">{item.retry && <span className="retry-tag">{t('Повтор ошибки')}</span>}{item.title}</div>}
               <Item item={item} onAnswer={answer} locked={phase !== 'answer'} />
               {item.kind === 'speak' && later && phase === 'answer' && (
                 <button type="button" className="btn btn-ghost cant-speak" onClick={cantSpeak}>
-                  <MicOff size={16} /> Не могу говорить сейчас
+                  <MicOff size={16} /> {t('Не могу говорить сейчас')}
                 </button>
               )}
             </div>
@@ -269,21 +270,21 @@ export function Session({
             <div className="feedback-inner">
               <div className="fb-icon">{fb.ok ? <Check size={22} /> : <XCircle size={22} />}</div>
               <div className="fb-text">
-                <b>{fb.ok ? (fb.showCorrect ? 'Почти правильно' : pickPraise()) : 'Не совсем'}</b>
+                <b>{fb.ok ? (fb.showCorrect ? t('Почти правильно') : pickPraise()) : t('Не совсем')}</b>
                 {fb.correct && fb.yours ? (() => {
                   const d = lcsMarks(fb.yours, fb.correct);
                   return (
                     <>
-                      <span>Правильно: <Marked chars={d.b} ok={d.okB} /></span>
-                      <span className="fb-note">Вы написали: <Marked chars={d.a} ok={d.okA} /></span>
+                      <span>{t('Правильно: {answer}', { answer: <Marked chars={d.b} ok={d.okB} /> })}</span>
+                      <span className="fb-note">{t('Вы написали: {answer}', { answer: <Marked chars={d.a} ok={d.okA} /> })}</span>
                     </>
                   );
-                })() : fb.correct && (!fb.ok || fb.showCorrect) && <span>Правильно: <Nl text={fb.correct} /></span>}
+                })() : fb.correct && (!fb.ok || fb.showCorrect) && <span>{t('Правильно: {answer}', { answer: <Nl text={fb.correct} /> })}</span>}
                 {fb.note && <span className="fb-note">{fb.note}</span>}
-                {fb.combo && <span className="fb-combo"><Flame size={14} /> Комбо ×{fb.combo.n}! +{fb.combo.xp} XP</span>}
+                {fb.combo && <span className="fb-combo"><Flame size={14} /> {t('Комбо ×{n}! +{xp} XP', { n: fb.combo.n, xp: fb.combo.xp })}</span>}
               </div>
               <button type="button" className={cx('btn', fb.ok ? 'btn-ok' : 'btn-bad')} onClick={next} autoFocus>
-                Дальше <ArrowRight size={18} />
+                {t('Дальше')} <ArrowRight size={18} />
               </button>
             </div>
           </motion.div>
@@ -317,13 +318,13 @@ function Marked({ chars, ok }) {
 // Задание для сохранения: без пометки «повтор ошибки»
 const clean = ({ retry, ...it }) => ({ ...it, uid: String(it.uid).replace(/(:r)+$/, '') });
 
-const PRAISE = ['Верно!', 'Отлично!', 'Goed zo!', 'Так держать!', 'Prima!', 'Точно!', 'Heel goed!'];
+const PRAISE = [t('Верно!'), t('Отлично!'), 'Goed zo!', t('Так держать!'), 'Prima!', t('Точно!'), 'Heel goed!'];
 const pickPraise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
 
 export function SessionTop({ title, onClose, value, right }) {
   return (
     <div className="session-top">
-      <button type="button" className="icon-btn icon-btn-sm" onClick={onClose} aria-label="Закрыть упражнение"><X size={20} /></button>
+      <button type="button" className="icon-btn icon-btn-sm" onClick={onClose} aria-label={t('Закрыть упражнение')}><X size={20} /></button>
       <div className="session-progress">
         <div className="session-title">{title}</div>
         <Bar value={value} />
@@ -338,7 +339,7 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
   const goal = useStore((s) => s.profile.dailyGoal);
   const today = useStore(todayXP);
   const great = r.pct >= 80;
-  const msg = r.pct === 100 ? 'Безупречно!' : r.pct >= 80 ? 'Отличный результат!' : r.pct >= 50 ? 'Хорошая работа!' : 'Практика делает мастера';
+  const msg = r.pct === 100 ? t('Безупречно!') : r.pct >= 80 ? t('Отличный результат!') : r.pct >= 50 ? t('Хорошая работа!') : t('Практика делает мастера');
   return (
     <div className="session result">
       {great && <Confetti />}
@@ -348,24 +349,24 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
           <span className="result-pct">{r.pct}%</span>
         </Ring>
         <h2>{msg}</h2>
-        <p className="muted">{r.correct} из {r.total} с первой попытки</p>
+        <p className="muted">{t('{correct} из {total} с первой попытки', { correct: r.correct, total: r.total })}</p>
         <div className="result-stats">
           <div><Sparkles size={18} /><b>+{r.xp}</b><span>XP</span></div>
-          <div><Timer size={18} /><b>{fmtTime(r.ms)}</b><span>время</span></div>
-          <div><Flame size={18} /><b>{streak}</b><span>{plural(streak, 'день', 'дня', 'дней')} подряд</span></div>
+          <div><Timer size={18} /><b>{fmtTime(r.ms)}</b><span>{t('время')}</span></div>
+          <div><Flame size={18} /><b>{streak}</b><span>{t('{days} подряд', { days: plural(streak, 'день', 'дня', 'дней') })}</span></div>
         </div>
         {r.bestCombo >= 3 && (
-          <p className="combo-line"><Flame size={15} /> Лучшее комбо ×{r.bestCombo}{r.comboXp ? ` · +${r.comboXp} XP бонус` : ''}</p>
+          <p className="combo-line"><Flame size={15} /> {t('Лучшее комбо ×{n}', { n: r.bestCombo })}{r.comboXp ? t(' · +{xp} XP бонус', { xp: r.comboXp }) : ''}</p>
         )}
         <div className="goal-line">
-          <span>Цель дня</span>
+          <span>{t('Цель дня')}</span>
           <Bar value={today / goal} tone={today >= goal ? 'ok' : undefined} />
           <span className="muted">{Math.min(today, goal)}/{goal} XP</span>
         </div>
         {extra}
         {mistakes.length > 0 && (
           <details className="mistakes">
-            <summary>Ошибки ({mistakes.length})</summary>
+            <summary>{t('Ошибки ({n})', { n: mistakes.length })}</summary>
             <ul>
               {mistakes.map((m, i) => (
                 <li key={i}>
@@ -377,7 +378,7 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
           </details>
         )}
         <div className="row gap-s wrap center">
-          {onRetry && <button type="button" className="btn btn-secondary" onClick={onRetry}><RotateCcw size={16} /> Ещё раз</button>}
+          {onRetry && <button type="button" className="btn btn-secondary" onClick={onRetry}><RotateCcw size={16} /> {t('Ещё раз')}</button>}
           <Link to={doneTo} className="btn btn-primary">{doneLabel} <ArrowRight size={16} /></Link>
         </div>
       </motion.div>
@@ -388,6 +389,6 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
 function describe(item) {
   if (item.kind === 'order') return item.ru;
   if (item.kind === 'speak') return item.nl;
-  if (item.prompt?.audio) return 'Аудирование';
+  if (item.prompt?.audio) return t('Аудирование');
   return item.prompt?.text || item.title || '';
 }

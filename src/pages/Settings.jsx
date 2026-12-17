@@ -16,13 +16,15 @@ import { LEVELS, DAILY_GOALS } from '../data/index.js';
 import { toast } from '../lib/toast.js';
 import { usePremium } from '../lib/premium.js';
 import { cx } from '../lib/utils.js';
+import { t, UI } from '../i18n/index.js';
+import { UiLangChoice } from '../components/UiLang.jsx';
 
 const ACCENTS = [
-  { id: 'orange', name: 'Оранжевый' }, { id: 'blue', name: 'Синий' }, { id: 'green', name: 'Зелёный' },
-  { id: 'violet', name: 'Фиолетовый' }, { id: 'pink', name: 'Розовый' }, { id: 'teal', name: 'Бирюзовый' },
+  { id: 'orange', name: t('Оранжевый') }, { id: 'blue', name: t('Синий') }, { id: 'green', name: t('Зелёный') },
+  { id: 'violet', name: t('Фиолетовый') }, { id: 'pink', name: t('Розовый') }, { id: 'teal', name: t('Бирюзовый') },
 ];
 const SCALES = [{ value: 0.9, label: 'S' }, { value: 1, label: 'M' }, { value: 1.12, label: 'L' }, { value: 1.25, label: 'XL' }];
-const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const DAYS = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
 
 function OnlineSwitch({ initial }) {
   const [on, setOn] = useState(initial);
@@ -34,7 +36,7 @@ function OnlineSwitch({ initial }) {
     catch (e) { setOn(!v); toast(humanError(e), { kind: 'error' }); }
     setBusy(false);
   };
-  return <Switch checked={on} disabled={busy} onChange={change} label="Статус в сети" />;
+  return <Switch checked={on} disabled={busy} onChange={change} label={t('Статус в сети')} />;
 }
 
 function Row({ title, desc, children, wide }) {
@@ -82,18 +84,18 @@ export default function Settings() {
 
   return (
     <div className="settings">
-      <PageHeader title="Настройки" subtitle="Сделайте NeoDeo удобным для себя. Изменения сохраняются сразу." />
+      <PageHeader title={t('Настройки')} subtitle={t('Сделайте NeoDeo удобным для себя. Изменения сохраняются сразу.')} />
 
-      <Section icon={Palette} title="Оформление">
-        <Row title="Тема">
-          <Segmented value={s.theme} onChange={(v) => set({ theme: v })} label="Тема" options={[
-            { value: 'light', label: 'Светлая', icon: <Sun size={15} /> },
-            { value: 'dark', label: 'Тёмная', icon: <Moon size={15} /> },
-            { value: 'system', label: 'Авто', icon: <Monitor size={15} /> },
+      <Section icon={Palette} title={t('Оформление')}>
+        <Row title={t('Тема')}>
+          <Segmented value={s.theme} onChange={(v) => set({ theme: v })} label={t('Тема')} options={[
+            { value: 'light', label: t('Светлая'), icon: <Sun size={15} /> },
+            { value: 'dark', label: t('Тёмная'), icon: <Moon size={15} /> },
+            { value: 'system', label: t('Авто'), icon: <Monitor size={15} /> },
           ]} />
         </Row>
-        <Row title="Цвет акцента">
-          <div className="swatches" role="radiogroup" aria-label="Цвет акцента">
+        <Row title={t('Цвет акцента')}>
+          <div className="swatches" role="radiogroup" aria-label={t('Цвет акцента')}>
             {ACCENTS.map((a) => (
               <button key={a.id} type="button" role="radio" aria-checked={s.accent === a.id} aria-label={a.name} title={a.name}
                 className={cx('swatch', `sw-${a.id}`, s.accent === a.id && 'on')} onClick={() => set({ accent: a.id })}>
@@ -102,69 +104,76 @@ export default function Settings() {
             ))}
           </div>
         </Row>
-        <Row title="Размер текста" desc="Масштаб всего интерфейса">
-          <Segmented value={SCALES.reduce((b, x) => (Math.abs(x.value - s.textScale) < Math.abs(b.value - s.textScale) ? x : b)).value} onChange={(v) => set({ textScale: v })} label="Размер текста" options={SCALES} />
+        <Row title={t('Размер текста')} desc={t('Масштаб всего интерфейса')}>
+          <Segmented value={SCALES.reduce((b, x) => (Math.abs(x.value - s.textScale) < Math.abs(b.value - s.textScale) ? x : b)).value} onChange={(v) => set({ textScale: v })} label={t('Размер текста')} options={SCALES} />
         </Row>
-        <Row title="Шрифт">
-          <Segmented value={s.font} onChange={(v) => set({ font: v })} label="Шрифт" options={[
-            { value: 'onest', label: 'Onest' }, { value: 'system', label: 'Системный' }, { value: 'serif', label: 'С засечками' },
+        <Row title={t('Шрифт')}>
+          <Segmented value={s.font} onChange={(v) => set({ font: v })} label={t('Шрифт')} options={[
+            { value: 'onest', label: 'Onest' }, { value: 'system', label: t('Системный') }, { value: 'serif', label: t('С засечками') },
           ]} />
         </Row>
-        <Row title="Углы">
-          <Segmented value={s.radius} onChange={(v) => set({ radius: v })} label="Углы" options={[{ value: 'soft', label: 'Скруглённые' }, { value: 'sharp', label: 'Строгие' }]} />
+        <Row title={t('Углы')}>
+          <Segmented value={s.radius} onChange={(v) => set({ radius: v })} label={t('Углы')} options={[{ value: 'soft', label: t('Скруглённые') }, { value: 'sharp', label: t('Строгие') }]} />
         </Row>
-        <Row title="Плотность" desc="Компактный режим помещает больше на экран">
-          <Segmented value={s.density} onChange={(v) => set({ density: v })} label="Плотность" options={[{ value: 'normal', label: 'Обычная' }, { value: 'compact', label: 'Компактная' }]} />
+        <Row title={t('Плотность')} desc={t('Компактный режим помещает больше на экран')}>
+          <Segmented value={s.density} onChange={(v) => set({ density: v })} label={t('Плотность')} options={[{ value: 'normal', label: t('Обычная') }, { value: 'compact', label: t('Компактная') }]} />
         </Row>
-        <Row title="Анимации" desc="«Как в системе» учитывает настройку «Уменьшить движение»">
-          <Segmented value={s.motion} onChange={(v) => set({ motion: v })} label="Анимации" options={[
-            { value: 'full', label: 'Все' }, { value: 'system', label: 'Как в системе' }, { value: 'reduced', label: 'Минимум' },
+        <Row title={t('Анимации')} desc={t('«Как в системе» учитывает настройку «Уменьшить движение»')}>
+          <Segmented value={s.motion} onChange={(v) => set({ motion: v })} label={t('Анимации')} options={[
+            { value: 'full', label: t('Все') }, { value: 'system', label: t('Как в системе') }, { value: 'reduced', label: t('Минимум') },
           ]} />
         </Row>
       </Section>
 
-      <Section icon={Type} title="Обучение">
-        <Row title="Изучаемый язык" desc="Прогресс по каждому языку хранится отдельно. Опыт и серия общие">
-          <Segmented label="Изучаемый язык" value={LANG} onChange={switchLanguage} options={Object.values(COURSES).map((c) => ({ value: c.id, label: `${c.flag} ${c.name}` }))} />
+      <Section icon={Type} title={t('Обучение')}>
+        <Row title={t('Язык сайта')} desc={t('Язык меню и объяснений: переводы слов, грамматика, задания')}>
+          <UiLangChoice />
         </Row>
-        <Row title="Мой уровень" desc="Подстраивает главную и курс">
-          <Segmented value={p.level || 'A1'} onChange={(v) => updateProfile({ level: v })} label="Уровень" options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
+        {Object.keys(COURSES).length > 1 && (
+        <Row title={t('Изучаемый язык')} desc={t('Прогресс по каждому языку хранится отдельно. Опыт и серия общие')}>
+          <Segmented label={t('Изучаемый язык')} value={LANG} onChange={switchLanguage} options={Object.values(COURSES).map((c) => ({ value: c.id, label: `${c.flag} ${c.name}` }))} />
         </Row>
-        <Row title="Цель дня" desc={DAILY_GOALS.find((g) => g.xp === p.dailyGoal)?.desc}>
-          <Segmented value={p.dailyGoal} onChange={(v) => updateProfile({ dailyGoal: v })} label="Цель дня" options={DAILY_GOALS.map((g) => ({ value: g.xp, label: `${g.xp} XP` }))} />
+        )}
+        <Row title={t('Мой уровень')} desc={t('Подстраивает главную и курс')}>
+          <Segmented value={p.level || 'A1'} onChange={(v) => updateProfile({ level: v })} label={t('Уровень')} options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
         </Row>
-        <Row title="Длина упражнения" desc="Сколько заданий в одном подходе">
-          <Segmented value={s.sessionLen} onChange={(v) => set({ sessionLen: v })} label="Длина упражнения" options={[{ value: 6, label: '6' }, { value: 8, label: '8' }, { value: 12, label: '12' }]} />
+        <Row title={t('Цель дня')} desc={DAILY_GOALS.find((g) => g.xp === p.dailyGoal)?.desc}>
+          <Segmented value={p.dailyGoal} onChange={(v) => updateProfile({ dailyGoal: v })} label={t('Цель дня')} options={DAILY_GOALS.map((g) => ({ value: g.xp, label: `${g.xp} XP` }))} />
         </Row>
-        <Row title="Произношение русскими буквами" desc={LANG === 'en' ? 'Подсказка вида [хэллоу] у слов A1' : 'Подсказка вида [худэморхэн] у слов A1'}>
-          <Switch checked={s.translit} onChange={(v) => set({ translit: v })} label="Транскрипция" />
+        <Row title={t('Длина упражнения')} desc={t('Сколько заданий в одном подходе')}>
+          <Segmented value={s.sessionLen} onChange={(v) => set({ sessionLen: v })} label={t('Длина упражнения')} options={[{ value: 6, label: '6' }, { value: 8, label: '8' }, { value: 12, label: '12' }]} />
         </Row>
-        <Row title="Озвучивать автоматически" desc="Слова и фразы звучат сами при показе">
-          <Switch checked={s.autoplay} onChange={(v) => set({ autoplay: v })} label="Автоозвучка" />
+        {UI !== 'en' && (
+        <Row title={t('Произношение русскими буквами')} desc={LANG === 'en' ? t('Подсказка вида [хэллоу] у слов A1') : t('Подсказка вида [худэморхэн] у слов A1')}>
+          <Switch checked={s.translit} onChange={(v) => set({ translit: v })} label={t('Транскрипция')} />
         </Row>
-        <Row title="Звуки ответов">
-          <Switch checked={s.sounds} onChange={(v) => set({ sounds: v })} label="Звуки" />
+        )}
+        <Row title={t('Озвучивать автоматически')} desc={t('Слова и фразы звучат сами при показе')}>
+          <Switch checked={s.autoplay} onChange={(v) => set({ autoplay: v })} label={t('Автоозвучка')} />
+        </Row>
+        <Row title={t('Звуки ответов')}>
+          <Switch checked={s.sounds} onChange={(v) => set({ sounds: v })} label={t('Звуки')} />
         </Row>
       </Section>
 
-      <Section icon={Volume2} title="Голос">
-        {!canSpeak && <p className="muted small">Ваш браузер не поддерживает озвучку.</p>}
-        <Row title="Скорость речи" desc={`${s.rate.toFixed(2)}×`}>
-          <input type="range" className="range" min="0.6" max="1.2" step="0.05" value={s.rate} onChange={(e) => set({ rate: +e.target.value })} aria-label="Скорость речи" />
+      <Section icon={Volume2} title={t('Голос')}>
+        {!canSpeak && <p className="muted small">{t('Ваш браузер не поддерживает озвучку.')}</p>}
+        <Row title={t('Скорость речи')} desc={`${s.rate.toFixed(2)}×`}>
+          <input type="range" className="range" min="0.6" max="1.2" step="0.05" value={s.rate} onChange={(e) => set({ rate: +e.target.value })} aria-label={t('Скорость речи')} />
         </Row>
-        <Row title="Голос" desc={voices.length ? `Голосов (${COURSE.name.toLowerCase()}): ${voices.length}` : `Голоса (${COURSE.name.toLowerCase()}) не найдены — установите их в настройках системы`}>
+        <Row title={t('Голос')} desc={voices.length ? t('Голосов ({lang}): {n}', { lang: (UI === 'en' ? COURSE.name : COURSE.name.toLowerCase()), n: voices.length }) : t('Голоса ({lang}) не найдены — установите их в настройках системы', { lang: (UI === 'en' ? COURSE.name : COURSE.name.toLowerCase()) })}>
           <div className="row gap-s">
-            <select className="select" value={s.voice} onChange={(e) => set({ voice: e.target.value })} aria-label="Голос">
-              <option value="">Автоматически</option>
+            <select className="select" value={s.voice} onChange={(e) => set({ voice: e.target.value })} aria-label={t('Голос')}>
+              <option value="">{t('Автоматически')}</option>
               {voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
             </select>
-            <button type="button" className="btn btn-secondary" onClick={() => speak('Goedemorgen! Hoe gaat het met je?')}>Проверить</button>
+            <button type="button" className="btn btn-secondary" onClick={() => speak('Goedemorgen! Hoe gaat het met je?')}>{t('Проверить')}</button>
           </div>
         </Row>
       </Section>
 
-      <Section icon={Bell} title="Расписание и напоминания" id="reminders">
-        <Row title="Дни занятий" desc="В эти дни мы напомним, если вы ещё не занимались" wide>
+      <Section icon={Bell} title={t('Расписание и напоминания')} id="reminders">
+        <Row title={t('Дни занятий')} desc={t('В эти дни мы напомним, если вы ещё не занимались')} wide>
           <div className="day-chips">
             {DAYS.map((d, i) => {
               const n = i + 1;
@@ -176,71 +185,71 @@ export default function Settings() {
             })}
           </div>
         </Row>
-        <Row title="Время напоминания" desc={`Часовой пояс: ${p.timezone}`}>
-          <select className="select" value={p.reminderHour} onChange={(e) => updateProfile({ reminderHour: +e.target.value })} aria-label="Время напоминания">
+        <Row title={t('Время напоминания')} desc={t('Часовой пояс: {tz}', { tz: p.timezone })}>
+          <select className="select" value={p.reminderHour} onChange={(e) => updateProfile({ reminderHour: +e.target.value })} aria-label={t('Время напоминания')}>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
           </select>
         </Row>
-        <Row title="Напоминания на почту" desc={!user ? 'Нужен аккаунт' : emailReady ? `Письма придут на ${user.email}. Отписаться можно в любом письме.` : 'Скоро: письма начнут приходить, как только мы подключим почтовый сервис. Настройка сохранится.'}>
-          <Switch checked={!!(user && p.emailReminders)} disabled={!user} onChange={(v) => updateProfile({ emailReminders: v })} label="Напоминания на почту" />
+        <Row title={t('Напоминания на почту')} desc={!user ? t('Нужен аккаунт') : emailReady ? t('Письма придут на {email}. Отписаться можно в любом письме.', { email: user.email }) : t('Скоро: письма начнут приходить, как только мы подключим почтовый сервис. Настройка сохранится.')}>
+          <Switch checked={!!(user && p.emailReminders)} disabled={!user} onChange={(v) => updateProfile({ emailReminders: v })} label={t('Напоминания на почту')} />
         </Row>
       </Section>
 
       {accountsEnabled && (
-        <Section icon={User} title="Аккаунт">
+        <Section icon={User} title={t('Аккаунт')}>
           {user ? (
             <>
-              <Row title="Аватарка" desc="Видна всем в рейтинге и профиле">
+              <Row title={t('Аватарка')} desc={t('Видна всем в рейтинге и профиле')}>
                 <button type="button" className="btn btn-secondary" onClick={() => setModal('avatar')}>
-                  <Avatar name={profile?.username} avatar={profile?.avatar} size={22} /> <ImagePlus size={16} /> Изменить
+                  <Avatar name={profile?.username} avatar={profile?.avatar} size={22} /> <ImagePlus size={16} /> {t('Изменить')}
                 </button>
               </Row>
-              <Row title="Показывать друзьям, что я в сети" desc="Друзья видят «в сети» и когда вы заходили в последний раз. Остальным это не видно никогда">
+              <Row title={t('Показывать друзьям, что я в сети')} desc={t('Друзья видят «в сети» и когда вы заходили в последний раз. Остальным это не видно никогда')}>
                 <OnlineSwitch initial={profile?.showOnline !== false} />
               </Row>
-              <Row title="Имя пользователя" desc="Видно в рейтинге"><AccountField kind="username" initial={profile?.username || ''} onSaved={setUsername} /></Row>
-              <Row title="Почта" desc={user.email}><AccountField kind="email" initial="" /></Row>
-              <Row title="Пароль"><button type="button" className="btn btn-secondary" onClick={() => setModal('password')}><KeyRound size={16} /> Сменить пароль</button></Row>
+              <Row title={t('Имя пользователя')} desc={t('Видно в рейтинге')}><AccountField kind="username" initial={profile?.username || ''} onSaved={setUsername} /></Row>
+              <Row title={t('Почта')} desc={user.email}><AccountField kind="email" initial="" /></Row>
+              <Row title={t('Пароль')}><button type="button" className="btn btn-secondary" onClick={() => setModal('password')}><KeyRound size={16} /> {t('Сменить пароль')}</button></Row>
               {isAdmin && (
-                <Row title="Админ-панель" desc="Пользователи, блокировка и удаление. Вход с кодом из приложения">
-                  <Link to="/admin" className="btn btn-secondary"><ShieldCheck size={16} /> Открыть</Link>
+                <Row title={t('Админ-панель')} desc={t('Пользователи, блокировка и удаление. Вход с кодом из приложения')}>
+                  <Link to="/admin" className="btn btn-secondary"><ShieldCheck size={16} /> {t('Открыть')}</Link>
                 </Row>
               )}
-              <Row title="Выйти из аккаунта" desc="Прогресс останется на сервере">
-                <button type="button" className="btn btn-ghost" onClick={async () => { await signOut(); navigate('/'); }}><LogOut size={16} /> Выйти</button>
+              <Row title={t('Выйти из аккаунта')} desc={t('Прогресс останется на сервере')}>
+                <button type="button" className="btn btn-ghost" onClick={async () => { await signOut(); navigate('/'); }}><LogOut size={16} /> {t('Выйти')}</button>
               </Row>
             </>
           ) : (
-            <Row title="Вы не вошли" desc="Создайте бесплатный аккаунт, чтобы сохранить прогресс и попасть в рейтинг">
-              <Link to="/auth?mode=register" className="btn btn-primary">Создать аккаунт</Link>
+            <Row title={t('Вы не вошли')} desc={t('Создайте бесплатный аккаунт, чтобы сохранить прогресс и попасть в рейтинг')}>
+              <Link to="/auth?mode=register" className="btn btn-primary">{t('Создать аккаунт')}</Link>
             </Row>
           )}
         </Section>
       )}
 
-      <Section icon={Database} title="Данные">
-        <Row title="Скачать мои данные" desc="Прогресс и настройки в формате JSON">
-          <button type="button" className="btn btn-secondary" onClick={exportData}><Download size={16} /> Скачать</button>
+      <Section icon={Database} title={t('Данные')}>
+        <Row title={t('Скачать мои данные')} desc={t('Прогресс и настройки в формате JSON')}>
+          <button type="button" className="btn btn-secondary" onClick={exportData}><Download size={16} /> {t('Скачать')}</button>
         </Row>
-        <Row title="Сбросить оформление" desc="Вернуть стандартные настройки">
-          <button type="button" className="btn btn-ghost" onClick={() => { updateSettings(DEFAULT_SETTINGS); toast('Настройки сброшены'); }}><RotateCcw size={16} /> Сбросить</button>
+        <Row title={t('Сбросить оформление')} desc={t('Вернуть стандартные настройки')}>
+          <button type="button" className="btn btn-ghost" onClick={() => { updateSettings(DEFAULT_SETTINGS); toast(t('Настройки сброшены')); }}><RotateCcw size={16} /> {t('Сбросить')}</button>
         </Row>
-        <Row title="Сбросить прогресс" desc="Выученные слова, повторения и достижения на этом устройстве">
-          <button type="button" className="btn btn-danger-ghost" onClick={() => setModal('reset')}><RotateCcw size={16} /> Сбросить</button>
+        <Row title={t('Сбросить прогресс')} desc={t('Выученные слова, повторения и достижения на этом устройстве')}>
+          <button type="button" className="btn btn-danger-ghost" onClick={() => setModal('reset')}><RotateCcw size={16} /> {t('Сбросить')}</button>
         </Row>
         {user && (
-          <Row title="Удалить аккаунт" desc="Навсегда удаляет аккаунт, прогресс и место в рейтинге">
-            <button type="button" className="btn btn-danger" onClick={() => setModal('delete')}><Trash2 size={16} /> Удалить</button>
+          <Row title={t('Удалить аккаунт')} desc={t('Навсегда удаляет аккаунт, прогресс и место в рейтинге')}>
+            <button type="button" className="btn btn-danger" onClick={() => setModal('delete')}><Trash2 size={16} /> {t('Удалить')}</button>
           </Row>
         )}
       </Section>
-      <p className="muted small center"><Link to="/privacy" className="link">Политика конфиденциальности</Link> · NeoDeo 2.0</p>
+      <p className="muted small center"><Link to="/privacy" className="link">{t('Политика конфиденциальности')}</Link> · NeoDeo 2.0</p>
 
-      <Modal open={modal === 'reset'} onClose={() => setModal(null)} title="Сбросить прогресс?"
-        actions={<><button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Отмена</button><button type="button" className="btn btn-danger" onClick={() => { resetProgress(); setModal(null); toast('Прогресс на этом устройстве сброшен'); }}>Сбросить</button></>}>
-        <p>Выученные слова, очередь повторения, результаты и достижения на этом устройстве будут удалены. {user ? 'Данные в аккаунте снова подтянутся при следующем входе.' : 'Отменить это действие нельзя.'}</p>
+      <Modal open={modal === 'reset'} onClose={() => setModal(null)} title={t('Сбросить прогресс?')}
+        actions={<><button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>{t('Отмена')}</button><button type="button" className="btn btn-danger" onClick={() => { resetProgress(); setModal(null); toast(t('Прогресс на этом устройстве сброшен')); }}>{t('Сбросить')}</button></>}>
+        <p>{t('Выученные слова, очередь повторения, результаты и достижения на этом устройстве будут удалены.')} {user ? t('Данные в аккаунте снова подтянутся при следующем входе.') : t('Отменить это действие нельзя.')}</p>
       </Modal>
-      <DeleteModal open={modal === 'delete'} onClose={() => setModal(null)} onConfirm={async () => { await deleteAccount(); toast('Аккаунт удалён'); navigate('/'); }} />
+      <DeleteModal open={modal === 'delete'} onClose={() => setModal(null)} onConfirm={async () => { await deleteAccount(); toast(t('Аккаунт удалён')); navigate('/'); }} />
       <PasswordModal open={modal === 'password'} onClose={() => setModal(null)} />
       {user && <AvatarPicker open={modal === 'avatar'} onClose={() => setModal(null)} />}
     </div>
@@ -260,10 +269,10 @@ function AccountField({ kind, initial, onSaved }) {
         if (!(await backend.usernameAvailable(v.trim()))) throw new Error('username_taken');
         await backend.saveProfile({ username: v.trim() });
         onSaved?.(v.trim());
-        toast('Имя изменено', { kind: 'success' });
+        toast(t('Имя изменено'), { kind: 'success' });
       } else {
         await backend.updateEmail(v.trim());
-        toast('Мы отправили письмо для подтверждения нового адреса', { kind: 'success', ms: 6000 });
+        toast(t('Мы отправили письмо для подтверждения нового адреса'), { kind: 'success', ms: 6000 });
         setV('');
       }
     } catch (ex) { toast(humanError(ex), { kind: 'error' }); }
@@ -271,9 +280,9 @@ function AccountField({ kind, initial, onSaved }) {
   };
   return (
     <form className="inline-form" onSubmit={save}>
-      <input className={cx('input', err && 'invalid')} value={v} onChange={(e) => setV(e.target.value)} placeholder={kind === 'email' ? 'Новая почта' : ''}
-        type={kind === 'email' ? 'email' : 'text'} autoComplete={kind === 'email' ? 'email' : 'nickname'} maxLength={kind === 'email' ? 254 : 20} aria-label={kind === 'email' ? 'Новая почта' : 'Имя пользователя'} />
-      <button type="submit" className="btn btn-secondary" disabled={!!err || !v || v === initial || busy}>{kind === 'email' ? <Mail size={16} /> : null}Сохранить</button>
+      <input className={cx('input', err && 'invalid')} value={v} onChange={(e) => setV(e.target.value)} placeholder={kind === 'email' ? t('Новая почта') : ''}
+        type={kind === 'email' ? 'email' : 'text'} autoComplete={kind === 'email' ? 'email' : 'nickname'} maxLength={kind === 'email' ? 254 : 20} aria-label={kind === 'email' ? t('Новая почта') : t('Имя пользователя')} />
+      <button type="submit" className="btn btn-secondary" disabled={!!err || !v || v === initial || busy}>{kind === 'email' ? <Mail size={16} /> : null}{t('Сохранить')}</button>
       {err && <span className="field-err">{err}</span>}
     </form>
   );
@@ -288,21 +297,21 @@ function PasswordModal({ open, onClose }) {
     e.preventDefault();
     if (!sc.ok || pw !== pw2) return;
     setBusy(true);
-    try { await backend.updatePassword(pw); toast('Пароль изменён', { kind: 'success' }); setPw(''); setPw2(''); onClose(); }
+    try { await backend.updatePassword(pw); toast(t('Пароль изменён'), { kind: 'success' }); setPw(''); setPw2(''); onClose(); }
     catch (ex) { toast(humanError(ex), { kind: 'error' }); }
     setBusy(false);
   };
   return (
-    <Modal open={open} onClose={onClose} title="Новый пароль">
+    <Modal open={open} onClose={onClose} title={t('Новый пароль')}>
       <form className="form" onSubmit={submit}>
-        <label className="field"><span>Новый пароль</span>
+        <label className="field"><span>{t('Новый пароль')}</span>
           <input className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" minLength={8} maxLength={72} required />
         </label>
         {pw && <PasswordMeter sc={sc} />}
-        <label className="field"><span>Повторите пароль</span>
+        <label className="field"><span>{t('Повторите пароль')}</span>
           <input className={cx('input', pw2 && pw2 !== pw && 'invalid')} type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" maxLength={72} required />
         </label>
-        <button type="submit" className="btn btn-primary btn-block" disabled={!sc.ok || pw !== pw2 || busy}>Сохранить пароль</button>
+        <button type="submit" className="btn btn-primary btn-block" disabled={!sc.ok || pw !== pw2 || busy}>{t('Сохранить пароль')}</button>
       </form>
     </Modal>
   );
@@ -314,17 +323,17 @@ function DeleteModal({ open, onClose, onConfirm }) {
   const sub = usePremium().info?.subscription;
   const paying = sub && ['active', 'trialing', 'past_due'].includes(sub.status) && !sub.cancel_at_period_end;
   return (
-    <Modal open={open} onClose={onClose} title="Удалить аккаунт навсегда?"
+    <Modal open={open} onClose={onClose} title={t('Удалить аккаунт навсегда?')}
       actions={<>
-        <button type="button" className="btn btn-ghost" onClick={onClose}>Отмена</button>
-        <button type="button" className="btn btn-danger" disabled={text.trim().toUpperCase() !== 'УДАЛИТЬ' || busy}
+        <button type="button" className="btn btn-ghost" onClick={onClose}>{t('Отмена')}</button>
+        <button type="button" className="btn btn-danger" disabled={text.trim().toUpperCase() !== t('УДАЛИТЬ') || busy}
           onClick={async () => { setBusy(true); try { await onConfirm(); onClose(); } catch (e) { toast(humanError(e), { kind: 'error' }); } setBusy(false); }}>
-          Удалить навсегда
+          {t('Удалить навсегда')}
         </button>
       </>}>
-      <p>Аккаунт, весь прогресс, результаты и место в рейтинге будут удалены без возможности восстановления.</p>
-      {paying && <p className="field-err">У вас действует подписка NeoDeo Plus. Удаление аккаунта её не отменяет — сначала отмените подписку на странице <Link to="/premium" className="link" onClick={onClose}>NeoDeo Plus</Link>, иначе списания продолжатся.</p>}
-      <label className="field"><span>Введите слово <b>УДАЛИТЬ</b> для подтверждения</span>
+      <p>{t('Аккаунт, весь прогресс, результаты и место в рейтинге будут удалены без возможности восстановления.')}</p>
+      {paying && <p className="field-err">{t('У вас действует подписка NeoDeo Plus. Удаление аккаунта её не отменяет — сначала отмените подписку на странице {link}, иначе списания продолжатся.', { link: <Link to="/premium" className="link" onClick={onClose}>NeoDeo Plus</Link> })}</p>}
+      <label className="field"><span>{t('Введите слово {word} для подтверждения', { word: <b>{t('УДАЛИТЬ')}</b> })}</span>
         <input className="input" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
       </label>
     </Modal>
@@ -335,7 +344,7 @@ export function PasswordMeter({ sc }) {
   return (
     <div className="pw-meter" aria-live="polite">
       <div className="pw-bars">{[0, 1, 2, 3].map((i) => <span key={i} className={cx(i < Math.max(1, sc.score) && `on s${sc.score}`)} />)}</div>
-      <span className="small">{sc.label}{sc.tips.length ? ` — добавьте: ${sc.tips.join(', ')}` : ''}</span>
+      <span className="small">{sc.label}{sc.tips.length ? ` — ${t('добавьте: {tips}', { tips: sc.tips.join(', ') })}` : ''}</span>
     </div>
   );
 }

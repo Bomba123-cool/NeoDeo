@@ -1207,3 +1207,11 @@ td[lang='nl'] { font-weight: 600; }
 @media (max-width: 560px) { .admin-promo-form > * { flex: 1 1 100% !important; width: auto; } .admin-promo-row .grow { order: 3; flex-basis: 100%; } .admin-promo-row .btn, .admin-promo-row .tag { margin-left: auto; } }
 .admin-promo-code { border: 0; background: var(--bg-2); color: var(--ink); padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 700; }
 .admin-promo-code:hover { background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- Язык сайта ---------- */
+.ui-lang .lang-btn > svg:first-child { margin-left: 0; color: var(--muted); }
+.lang-menu-title { padding: 4px 10px 2px; }
+.lang-row { display: flex; gap: 8px; align-items: center; margin: -8px 0 10px; }
+.lang-row .lang-switch { margin: 0; }
+.lang-row .lang-switch:first-child { flex: 1; min-width: 0; }
+.onb-ui-lang { display: flex; justify-content: center; margin-bottom: 14px; }

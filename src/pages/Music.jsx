@@ -12,6 +12,7 @@ import { Session } from '../exercises/Session.jsx';
 import { songItems } from '../exercises/generators.js';
 import { cx, pl } from '../lib/utils.js';
 import { LANG, COURSE } from '../data/course.js';
+import { t } from '../i18n/index.js';
 
 export function MusicList() {
   if (!COURSE.music) return <Navigate to="/" replace />;
@@ -24,11 +25,11 @@ function MusicListInner() {
   return (
     <div>
       <PageHeader
-        title="Музыка"
-        subtitle={`Учите язык по настоящим хитам: послушайте песню, узнайте, о чём она, разберите слова и закрепите их. Пройдено ${passed} из ${CATALOG.songs.length}.`}
+        title={t('Музыка')}
+        subtitle={t('Учите язык по настоящим хитам: послушайте песню, узнайте, о чём она, разберите слова и закрепите их. Пройдено {done} из {total}.', { done: passed, total: CATALOG.songs.length })}
       />
-      {!open && !waiting && <PlusBanner title={`Музыка — в ${PLUS_NAME}`} text={`${pl(CATALOG.songs.length, 'песня', 'песни', 'песен')}: о чём они, разбор слов и упражнение по каждой.`} />}
-      {waiting && <Spinner label="Загружаем песни…" />}
+      {!open && !waiting && <PlusBanner title={t('Музыка — в {plus}', { plus: PLUS_NAME })} text={t('{songs}: о чём они, разбор слов и упражнение по каждой.', { songs: pl(CATALOG.songs.length, 'песня', 'песни', 'песен') })} />}
+      {waiting && <Spinner label={t('Загружаем песни…')} />}
       <div className="text-grid">
         {SONGS.map((s, i) => (
           <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03, duration: 0.22 }}>
@@ -36,7 +37,7 @@ function MusicListInner() {
               <span className="text-emoji">{s.icon}</span>
               <b lang={LANG}>{s.title}</b>
               <span className="muted small">{s.artist} · {s.year}</span>
-              <span className="tag"><LevelBadge level={s.level} /> {s.words.length} слов{done[`song:${s.id}`] ? ' · пройдено' : ''}</span>
+              <span className="tag"><LevelBadge level={s.level} /> {pl(s.words.length, 'слово', 'слова', 'слов')}{done[`song:${s.id}`] ? ` · ${t('пройдено')}` : ''}</span>
             </Link>
           </motion.div>
         ))}
@@ -49,7 +50,7 @@ function MusicListInner() {
           </Link>
         ))}
       </div>
-      <p className="muted small music-note">Тексты песен принадлежат их авторам, поэтому полный текст с переводом открывается на сайте с лицензированными текстами. Видео загружается с YouTube.</p>
+      <p className="muted small music-note">{t('Тексты песен принадлежат их авторам, поэтому полный текст с переводом открывается на сайте с лицензированными текстами. Видео загружается с YouTube.')}</p>
     </div>
   );
 }
@@ -84,13 +85,13 @@ export function SongPage() {
     <article className="song">
       <PageHeader
         back="/music"
-        eyebrow={<><LevelBadge level={song.level} /> Песня · {song.year}</>}
+        eyebrow={<><LevelBadge level={song.level} /> {t('Песня')} · {song.year}</>}
         title={<><span className="title-emoji">{song.icon}</span> <span lang={LANG}>{song.title}</span></>}
         subtitle={song.artist}
       />
 
-      <Step n={1} title="Послушайте песню" open>
-        <p className="muted small">Сначала просто слушайте, не подглядывая в перевод. Попробуйте уловить знакомые слова: какие-то повторяются в припеве много раз.</p>
+      <Step n={1} title={t('Послушайте песню')} open>
+        <p className="muted small">{t('Сначала просто слушайте, не подглядывая в перевод. Попробуйте уловить знакомые слова: какие-то повторяются в припеве много раз.')}</p>
         <div className="video">
           <iframe
             src={`https://www.youtube-nocookie.com/embed/${song.yt}?rel=0&playsinline=1`}
@@ -104,20 +105,20 @@ export function SongPage() {
         </div>
         <div className="song-actions">
           {!heard
-            ? <button type="button" className="btn btn-primary" onClick={onHeard}><Headphones size={17} /> Я послушал(а), дальше</button>
-            : <span className="ok-text"><Check size={16} /> Прослушано</span>}
-          <a className="btn btn-ghost" href={`https://www.youtube.com/watch?v=${song.yt}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> Открыть на YouTube</a>
+            ? <button type="button" className="btn btn-primary" onClick={onHeard}><Headphones size={17} /> {t('Я послушал(а), дальше')}</button>
+            : <span className="ok-text"><Check size={16} /> {t('Прослушано')}</span>}
+          <a className="btn btn-ghost" href={`https://www.youtube.com/watch?v=${song.yt}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> {t('Открыть на YouTube')}</a>
         </div>
       </Step>
 
-      <Step n={2} title="О чём эта песня" open={heard}>
+      <Step n={2} title={t('О чём эта песня')} open={heard}>
         <p className="song-about">{song.about}</p>
-        <a className="btn btn-secondary" href={song.lyrics} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> Полный текст с переводом</a>
-        <p className="muted small">Откроется на другом сайте. Перевод там английский. Слушайте ещё раз и следите за текстом.</p>
+        <a className="btn btn-secondary" href={song.lyrics} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> {t('Полный текст с переводом')}</a>
+        <p className="muted small">{t('Откроется на другом сайте. Перевод там английский. Слушайте ещё раз и следите за текстом.')}</p>
       </Step>
 
-      <Step n={3} title="Разбор слов из песни" open={heard}>
-        <p className="muted small">Эти слова звучат в песне. Нажмите на слово, чтобы прочитать пояснение, и на динамик, чтобы услышать произношение.</p>
+      <Step n={3} title={t('Разбор слов из песни')} open={heard}>
+        <p className="muted small">{t('Эти слова звучат в песне. Нажмите на слово, чтобы прочитать пояснение, и на динамик, чтобы услышать произношение.')}</p>
         <div className="song-words">
           {song.words.map(([nl, ru, note], i) => (
             <div key={nl} className={cx('song-word', openNote === i && 'open')}>
@@ -139,10 +140,10 @@ export function SongPage() {
       {heard && (
         <div className="card practice-cta">
           <div>
-            <h3>{passed ? 'Песня пройдена' : 'Закрепите слова'}</h3>
-            <p className="muted small">Смысл песни, перевод, слова на слух, написание</p>
+            <h3>{passed ? t('Песня пройдена') : t('Закрепите слова')}</h3>
+            <p className="muted small">{t('Смысл песни, перевод, слова на слух, написание')}</p>
           </div>
-          <Link to={`/music/${song.id}/practice`} className="btn btn-primary btn-lg"><BookOpenCheck size={18} /> Упражнение <ArrowRight size={17} /></Link>
+          <Link to={`/music/${song.id}/practice`} className="btn btn-primary btn-lg"><BookOpenCheck size={18} /> {t('Упражнение')} <ArrowRight size={17} /></Link>
         </div>
       )}
     </article>
@@ -161,8 +162,8 @@ export function SongPractice() {
       storeKey={`song:${id}`}
       xpPer={12}
       onFinish={(r) => { if (r.pct >= 60) markDone(`song:${id}`); }}
-      resultExtra={(r) => (r.pct >= 60 ? <p className="ok-text">Песня пройдена ✓</p> : <p className="muted small">Перечитайте разбор слов и попробуйте ещё раз.</p>)}
-      doneLabel="К песням"
+      resultExtra={(r) => (r.pct >= 60 ? <p className="ok-text">{t('Песня пройдена ✓')}</p> : <p className="muted small">{t('Перечитайте разбор слов и попробуйте ещё раз.')}</p>)}
+      doneLabel={t('К песням')}
       doneTo="/music"
     />
   );

@@ -1,0 +1,21 @@
+// Перевод интерфейса (en) для src/pages/Duel.jsx. Ключ — русская фраза из t() или формы pl() через «|».
+export default {
+  "Дуэль": "Duel",
+  "друг": "your friend",
+  "Дуэль уровня {level}": "{level} duel",
+  "Дуэль с {name}": "Duel with {name}",
+  "К друзьям": "Back to friends",
+  "Отправляем вызов…": "Sending your challenge…",
+  "Вызов отправлен {name}. У друга 48 часов, чтобы ответить. Результат появится в «Вызове друзьям».": "Challenge sent to {name}. Your friend has 48 hours to respond. The result will appear in “Challenge friends”.",
+  "Эта дуэль уже сыграна, отменена или время вышло.": "This duel has already been played or cancelled, or time has run out.",
+  "Дуэль {lang}": "Duel {lang}",
+  "{name} бросил(а) вызов {lang}. Чтобы сыграть, переключитесь на этот курс. Ваш прогресс в каждом языке сохраняется отдельно.": "{name} has challenged you to a duel {lang}. To play, switch to that course. Your progress in each language is saved separately.",
+  "Позже": "Later",
+  "Переключиться и играть": "Switch and play",
+  "Сравниваем результаты…": "Comparing results…",
+  "🏆 Победа!": "🏆 You won!",
+  "💪 В этот раз не повезло": "💪 Not this time",
+  "🤝 Ничья": "🤝 It's a draw",
+  "Вы": "You",
+  "+{xp} XP за победу": "+{xp} XP for the win",
+};

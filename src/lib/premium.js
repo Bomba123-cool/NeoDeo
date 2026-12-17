@@ -6,9 +6,10 @@
 import { useSyncExternalStore } from 'react';
 import { backend } from './backend.js';
 import { installPack, packInstalled } from '../data/index.js';
-import { LANG } from '../data/course.js';
+import { PACK_KEY } from '../data/course.js';
 
-const CACHE = `neodeo:plus:${LANG}`;
+// Пакет зависит от изучаемого языка и языка объяснений: nl, en, nl-uk, en-uk, nl-en
+const CACHE = `neodeo:plus:${PACK_KEY}`;
 
 let state = {
   status: 'idle',   // idle — ещё не проверяли · free · loading — качаем уроки · ready · error
@@ -61,13 +62,13 @@ export function refreshPremium(user, { force = false } = {}) {
         return;
       }
       const c = readCache();
-      const version = info.packs?.[LANG];
+      const version = info.packs?.[PACK_KEY];
       if (packInstalled() && c?.userId === user.id && c.version === version) {
         set({ status: 'ready', info, userId: user.id });
         return;
       }
       set({ status: 'loading', info, userId: user.id });
-      const res = await backend.premiumPack(LANG);
+      const res = await backend.premiumPack(PACK_KEY);
       if (!res?.data) { set({ status: 'ready', info }); return; }
       if (packInstalled()) {
         // Вышла новая версия уроков: сохраняем и перезагружаем страницу, чтобы не смешивать версии

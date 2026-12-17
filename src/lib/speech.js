@@ -1,5 +1,6 @@
 // Озвучка (speechSynthesis), распознавание речи и запись своего голоса
 import { COURSE } from '../data/course.js';
+import { t } from '../i18n/index.js';
 
 const BCP = COURSE.speech;                 // nl-NL или en-GB
 const PREFIX = BCP.slice(0, 2);
@@ -85,12 +86,12 @@ export function recognize({ onInterim } = {}) {
 }
 
 export const SR_ERRORS = {
-  'not-allowed': 'Нет доступа к микрофону. Разрешите его в настройках браузера.',
-  'service-not-allowed': 'Распознавание речи недоступно в этом браузере.',
-  'no-speech': 'Ничего не слышно. Попробуйте говорить громче и ближе к микрофону.',
-  'audio-capture': 'Микрофон не найден.',
-  network: 'Для распознавания речи нужен интернет.',
-  aborted: 'Запись остановлена.',
+  'not-allowed': t('Нет доступа к микрофону. Разрешите его в настройках браузера.'),
+  'service-not-allowed': t('Распознавание речи недоступно в этом браузере.'),
+  'no-speech': t('Ничего не слышно. Попробуйте говорить громче и ближе к микрофону.'),
+  'audio-capture': t('Микрофон не найден.'),
+  network: t('Для распознавания речи нужен интернет.'),
+  aborted: t('Запись остановлена.'),
 };
 
 function lev(a, b) {

@@ -1,11 +1,22 @@
 // Единая точка доступа к учебному контенту выбранного языка.
 // Курс подгружается отдельным файлом, поэтому второй язык не утяжеляет сайт.
-import { LANG } from './course.js';
+import { LANG, PACK_KEY } from './course.js';
+import { t } from '../i18n/index.js';
 import { pictureFor } from './pictures.js';
 import { FREE_LEVELS } from './split.js';
 
-// Бесплатная часть курса и витрина платной (см. data/split.js и vite.config.js)
-const { free: C, catalog } = LANG === 'en' ? await import('virtual:neodeo-course/en') : await import('virtual:neodeo-course/nl');
+// Бесплатная часть курса и витрина платной (см. data/split.js и vite.config.js).
+// Курс выбирается по изучаемому языку и языку объяснений (data/localize.js).
+async function loadCourse(key) {
+  switch (key) {
+    case 'en': return import('virtual:neodeo-course/en');
+    case 'nl-uk': return import('virtual:neodeo-course/nl-uk');
+    case 'en-uk': return import('virtual:neodeo-course/en-uk');
+    case 'nl-en': return import('virtual:neodeo-course/nl-en');
+    default: return import('virtual:neodeo-course/nl');
+  }
+}
+const { free: C, catalog } = await loadCourse(PACK_KEY);
 const { LEVELS, GAPS, PLACEMENT, PLACEMENT_PASS, GRAMMAR, TEXTS, SONGS } = C;
 
 export { LEVELS, GAPS, PLACEMENT, PLACEMENT_PASS, GRAMMAR, TEXTS, SONGS };
@@ -19,7 +30,8 @@ export const isFreeLevel = (level) => FREE_LEVELS.includes(level);
 const order = LEVEL_IDS;
 const prepTopic = (t) => ({
   ...t,
-  words: t.words.map(([nl, ru, tr = ''], i) => ({ id: `${t.id}:${i}`, nl, ru, tr, img: pictureFor(ru), topic: t.id, level: t.level })),
+  // ru — перевод на языке объяснений; 4-й элемент — русский перевод для подбора картинки (data/localize.js)
+  words: t.words.map(([nl, ru, tr = '', pic = ru], i) => ({ id: `${t.id}:${i}`, nl, ru, tr, img: pictureFor(pic), topic: t.id, level: t.level })),
 });
 const byLevel = (a, b) => order.indexOf(a.level) - order.indexOf(b.level);
 const prepSentences = (list) => list.map(([nl, ru, ...alts]) => ({ id: nl, nl, ru, alts }));
@@ -115,59 +127,59 @@ export function translateWord(token, glossary = []) {
 
 // Достижения
 export const ACHIEVEMENTS = [
-  { id: 'first', icon: '🌱', title: 'Первый шаг', desc: 'Завершите первое упражнение' },
-  { id: 'words10', icon: '📗', title: '10 слов', desc: 'Выучите 10 слов' },
-  { id: 'words50', icon: '📘', title: '50 слов', desc: 'Выучите 50 слов' },
-  { id: 'words150', icon: '📙', title: '150 слов', desc: 'Выучите 150 слов' },
-  { id: 'words300', icon: '📚', title: 'Словарный запас', desc: 'Выучите 300 слов' },
-  { id: 'streak3', icon: '🔥', title: 'Три дня подряд', desc: 'Занимайтесь 3 дня подряд' },
-  { id: 'streak7', icon: '⚡', title: 'Неделя без пропусков', desc: 'Занимайтесь 7 дней подряд' },
-  { id: 'streak30', icon: '🏆', title: 'Месяц силы воли', desc: 'Занимайтесь 30 дней подряд' },
-  { id: 'perfect', icon: '💯', title: 'Без ошибок', desc: 'Пройдите упражнение на 100%' },
-  { id: 'grammar5', icon: '🧩', title: 'Грамматист', desc: 'Пройдите 5 уроков грамматики' },
-  { id: 'reader3', icon: '📖', title: 'Читатель', desc: 'Прочитайте 3 текста' },
-  { id: 'speaker', icon: '🎙️', title: 'Голос', desc: '10 раз произнесите фразу на 80% и выше' },
-  { id: 'review100', icon: '🔁', title: 'Память', desc: 'Сделайте 100 повторений' },
-  { id: 'challenge', icon: '🎯', title: 'Вызов принят', desc: 'Пройдите «Вызов дня»' },
-  { id: 'goal', icon: '✅', title: 'Цель дня', desc: 'Выполните дневную цель' },
-  { id: 'xp1000', icon: '💎', title: 'Тысячник', desc: 'Наберите 1000 XP' },
-  { id: 'words500', icon: '🧠', title: 'Ходячий словарь', desc: 'Выучите 500 слов' },
-  { id: 'streak14', icon: '🌋', title: 'Две недели огня', desc: 'Занимайтесь 14 дней подряд' },
-  { id: 'streak100', icon: '👑', title: 'Сто дней', desc: 'Занимайтесь 100 дней подряд' },
-  { id: 'perfect10', icon: '🎖️', title: 'Перфекционист', desc: 'Пройдите 10 упражнений на 100%' },
-  { id: 'combo10', icon: '⚡', title: 'Комбо ×10', desc: '10 правильных ответов подряд' },
-  { id: 'combo25', icon: '🌪️', title: 'Неудержимый', desc: '25 правильных ответов подряд' },
-  { id: 'answers1000', icon: '✍️', title: 'Тысяча ответов', desc: 'Ответьте на 1000 заданий' },
-  { id: 'xp5000', icon: '💠', title: 'Пятитысячник', desc: 'Наберите 5000 XP' },
-  { id: 'xp10000', icon: '🌟', title: 'Звезда', desc: 'Наберите 10 000 XP' },
-  { id: 'level10', icon: '🏅', title: 'Десятый уровень', desc: 'Достигните 10-го уровня профиля' },
-  { id: 'friend', icon: '🤝', title: 'Не один', desc: 'Добавьте первого друга' },
-  { id: 'friends5', icon: '👥', title: 'Своя компания', desc: 'Соберите 5 друзей' },
-  { id: 'duel', icon: '⚔️', title: 'Дуэлянт', desc: 'Сыграйте первую дуэль' },
-  { id: 'duelwin5', icon: '🗡️', title: 'Гроза дуэлей', desc: 'Победите в 5 дуэлях' },
-  { id: 'racewin', icon: '🏁', title: 'Гонщик', desc: 'Выиграйте недельную гонку' },
-  { id: 'quests', icon: '📋', title: 'Исполнительный', desc: 'Выполните все задания дня' },
-  { id: 'quests10', icon: '🗓️', title: 'Железная дисциплина', desc: 'Выполните все задания дня 10 раз' },
-  { id: 'chest', icon: '🎁', title: 'Кладоискатель', desc: 'Откройте сундук за серию' },
-  { id: 'night', icon: '🦉', title: 'Сова', desc: 'Позанимайтесь после полуночи' },
-  { id: 'early', icon: '🐦', title: 'Жаворонок', desc: 'Позанимайтесь до 7 утра' },
-  { id: 'song', icon: '🎵', title: 'Меломан', desc: 'Разберите песню в разделе «Музыка»' },
-  { id: 'bilingual', icon: '🌍', title: 'Два языка', desc: 'Выучите по 10 слов в нидерландском и английском' },
+  { id: 'first', icon: '🌱', title: t('Первый шаг'), desc: t('Завершите первое упражнение') },
+  { id: 'words10', icon: '📗', title: t('10 слов'), desc: t('Выучите 10 слов') },
+  { id: 'words50', icon: '📘', title: t('50 слов'), desc: t('Выучите 50 слов') },
+  { id: 'words150', icon: '📙', title: t('150 слов'), desc: t('Выучите 150 слов') },
+  { id: 'words300', icon: '📚', title: t('Словарный запас'), desc: t('Выучите 300 слов') },
+  { id: 'streak3', icon: '🔥', title: t('Три дня подряд'), desc: t('Занимайтесь 3 дня подряд') },
+  { id: 'streak7', icon: '⚡', title: t('Неделя без пропусков'), desc: t('Занимайтесь 7 дней подряд') },
+  { id: 'streak30', icon: '🏆', title: t('Месяц силы воли'), desc: t('Занимайтесь 30 дней подряд') },
+  { id: 'perfect', icon: '💯', title: t('Без ошибок'), desc: t('Пройдите упражнение на 100%') },
+  { id: 'grammar5', icon: '🧩', title: t('Грамматист'), desc: t('Пройдите 5 уроков грамматики') },
+  { id: 'reader3', icon: '📖', title: t('Читатель'), desc: t('Прочитайте 3 текста') },
+  { id: 'speaker', icon: '🎙️', title: t('Голос'), desc: t('10 раз произнесите фразу на 80% и выше') },
+  { id: 'review100', icon: '🔁', title: t('Память'), desc: t('Сделайте 100 повторений') },
+  { id: 'challenge', icon: '🎯', title: t('Вызов принят'), desc: t('Пройдите «Вызов дня»') },
+  { id: 'goal', icon: '✅', title: t('Цель дня'), desc: t('Выполните дневную цель') },
+  { id: 'xp1000', icon: '💎', title: t('Тысячник'), desc: t('Наберите 1000 XP') },
+  { id: 'words500', icon: '🧠', title: t('Ходячий словарь'), desc: t('Выучите 500 слов') },
+  { id: 'streak14', icon: '🌋', title: t('Две недели огня'), desc: t('Занимайтесь 14 дней подряд') },
+  { id: 'streak100', icon: '👑', title: t('Сто дней'), desc: t('Занимайтесь 100 дней подряд') },
+  { id: 'perfect10', icon: '🎖️', title: t('Перфекционист'), desc: t('Пройдите 10 упражнений на 100%') },
+  { id: 'combo10', icon: '⚡', title: t('Комбо ×10'), desc: t('10 правильных ответов подряд') },
+  { id: 'combo25', icon: '🌪️', title: t('Неудержимый'), desc: t('25 правильных ответов подряд') },
+  { id: 'answers1000', icon: '✍️', title: t('Тысяча ответов'), desc: t('Ответьте на 1000 заданий') },
+  { id: 'xp5000', icon: '💠', title: t('Пятитысячник'), desc: t('Наберите 5000 XP') },
+  { id: 'xp10000', icon: '🌟', title: t('Звезда'), desc: t('Наберите 10 000 XP') },
+  { id: 'level10', icon: '🏅', title: t('Десятый уровень'), desc: t('Достигните 10-го уровня профиля') },
+  { id: 'friend', icon: '🤝', title: t('Не один'), desc: t('Добавьте первого друга') },
+  { id: 'friends5', icon: '👥', title: t('Своя компания'), desc: t('Соберите 5 друзей') },
+  { id: 'duel', icon: '⚔️', title: t('Дуэлянт'), desc: t('Сыграйте первую дуэль') },
+  { id: 'duelwin5', icon: '🗡️', title: t('Гроза дуэлей'), desc: t('Победите в 5 дуэлях') },
+  { id: 'racewin', icon: '🏁', title: t('Гонщик'), desc: t('Выиграйте недельную гонку') },
+  { id: 'quests', icon: '📋', title: t('Исполнительный'), desc: t('Выполните все задания дня') },
+  { id: 'quests10', icon: '🗓️', title: t('Железная дисциплина'), desc: t('Выполните все задания дня 10 раз') },
+  { id: 'chest', icon: '🎁', title: t('Кладоискатель'), desc: t('Откройте сундук за серию') },
+  { id: 'night', icon: '🦉', title: t('Сова'), desc: t('Позанимайтесь после полуночи') },
+  { id: 'early', icon: '🐦', title: t('Жаворонок'), desc: t('Позанимайтесь до 7 утра') },
+  { id: 'song', icon: '🎵', title: t('Меломан'), desc: t('Разберите песню в разделе «Музыка»') },
+  { id: 'bilingual', icon: '🌍', title: t('Два языка'), desc: t('Выучите по 10 слов в нидерландском и английском') },
 ];
 
 export const GOALS = [
-  { id: 'move', icon: '🏡', title: 'Переезд', desc: LANG === 'en' ? 'Жить и работать за границей' : 'Жить в Нидерландах или Бельгии' },
-  { id: 'work', icon: '💼', title: 'Работа', desc: 'Найти работу или общаться с коллегами' },
-  { id: 'study', icon: '🎓', title: 'Учёба', desc: 'Учиться в вузе или на курсах' },
-  { id: 'exam', icon: '📝', title: 'Экзамен', desc: LANG === 'en' ? 'IELTS, TOEFL, Cambridge или ЕГЭ' : 'Inburgering, NT2 или CNaVT' },
-  { id: 'travel', icon: '✈️', title: 'Путешествия', desc: 'Свободно чувствовать себя в поездках' },
-  { id: 'family', icon: '❤️', title: 'Семья и друзья', desc: 'Говорить с близкими на их языке' },
-  { id: 'fun', icon: '🧠', title: 'Для себя', desc: 'Тренировать мозг и узнавать новое' },
+  { id: 'move', icon: '🏡', title: t('Переезд'), desc: LANG === 'en' ? t('Жить и работать за границей') : t('Жить в Нидерландах или Бельгии') },
+  { id: 'work', icon: '💼', title: t('Работа'), desc: t('Найти работу или общаться с коллегами') },
+  { id: 'study', icon: '🎓', title: t('Учёба'), desc: t('Учиться в вузе или на курсах') },
+  { id: 'exam', icon: '📝', title: t('Экзамен'), desc: LANG === 'en' ? t('IELTS, TOEFL, Cambridge или ЕГЭ') : t('Inburgering, NT2 или CNaVT') },
+  { id: 'travel', icon: '✈️', title: t('Путешествия'), desc: t('Свободно чувствовать себя в поездках') },
+  { id: 'family', icon: '❤️', title: t('Семья и друзья'), desc: t('Говорить с близкими на их языке') },
+  { id: 'fun', icon: '🧠', title: t('Для себя'), desc: t('Тренировать мозг и узнавать новое') },
 ];
 
 export const DAILY_GOALS = [
-  { xp: 20, title: 'Спокойно', desc: '≈ 5 минут в день' },
-  { xp: 50, title: 'Регулярно', desc: '≈ 10 минут в день' },
-  { xp: 100, title: 'Серьёзно', desc: '≈ 20 минут в день' },
-  { xp: 150, title: 'Интенсив', desc: '≈ 30 минут в день' },
+  { xp: 20, title: t('Спокойно'), desc: t('≈ 5 минут в день') },
+  { xp: 50, title: t('Регулярно'), desc: t('≈ 10 минут в день') },
+  { xp: 100, title: t('Серьёзно'), desc: t('≈ 20 минут в день') },
+  { xp: 150, title: t('Интенсив'), desc: t('≈ 30 минут в день') },
 ];

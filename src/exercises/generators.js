@@ -3,6 +3,7 @@ import { WORDS, WORD, SENTENCES, GAPS, LEVEL_IDS, FREE_LEVELS, wordsOf } from '.
 import { pickFresh, getState } from '../lib/store.js';
 import { shuffle, sample, seeded } from '../lib/utils.js';
 import { COURSE, LANG } from '../data/course.js';
+import { t, UI } from '../i18n/index.js';
 
 let seq = 0;
 const uid = (s) => `${s}#${++seq}`;
@@ -29,30 +30,30 @@ function distractors(word, field, n = 3, rnd = Math.random) {
 export function wordChoice(w, dir = 'nl2ru', rnd = Math.random) {
   if (dir === 'nl2ru') {
     return {
-      uid: uid(w.id), kind: 'choice', wordId: w.id, title: 'Выберите перевод',
+      uid: uid(w.id), kind: 'choice', wordId: w.id, title: t('Выберите перевод'),
       prompt: { text: w.nl, lang: 'nl', speak: w.nl, translit: translit(w) },
-      options: shuffle([w.ru, ...distractors(w, 'ru', 3, rnd)], rnd), answer: w.ru, optLang: 'ru',
+      options: shuffle([w.ru, ...distractors(w, 'ru', 3, rnd)], rnd), answer: w.ru, optLang: UI,
     };
   }
   return {
-    uid: uid(w.id), kind: 'choice', wordId: w.id, title: `Как это ${COURSE.adv}?`,
-    prompt: { text: w.ru, lang: 'ru' },
+    uid: uid(w.id), kind: 'choice', wordId: w.id, title: t('Как это {adv}?', { adv: COURSE.adv }),
+    prompt: { text: w.ru, lang: UI },
     options: shuffle([w.nl, ...distractors(w, 'nl', 3, rnd)], rnd), answer: w.nl, optLang: 'nl',
   };
 }
 export const wordListen = (w) => ({
-  uid: uid(w.id), kind: 'choice', wordId: w.id, title: 'Что вы услышали?',
+  uid: uid(w.id), kind: 'choice', wordId: w.id, title: t('Что вы услышали?'),
   prompt: { audio: true, speak: w.nl },
-  options: shuffle([w.ru, ...distractors(w, 'ru', 3)]), answer: w.ru, optLang: 'ru',
+  options: shuffle([w.ru, ...distractors(w, 'ru', 3)]), answer: w.ru, optLang: UI,
 });
 export const wordType = (w) => ({
-  uid: uid(w.id), kind: 'type', wordId: w.id, title: `Напишите ${COURSE.adv}`,
-  prompt: { text: w.ru, lang: 'ru', sub: /^(de|het) /.test(w.nl) ? 'Вместе с артиклем de или het' : null },
+  uid: uid(w.id), kind: 'type', wordId: w.id, title: t('Напишите {adv}', { adv: COURSE.adv }),
+  prompt: { text: w.ru, lang: UI, sub: /^(de|het) /.test(w.nl) ? t('Вместе с артиклем de или het') : null },
   answers: [w.nl, w.nl.replace(/[.!?]$/, '')],
 });
-export const wordSpeak = (w) => ({ uid: uid(w.id), kind: 'speak', wordId: null, title: 'Повторите вслух', nl: w.nl, ru: w.ru, tr: w.tr });
+export const wordSpeak = (w) => ({ uid: uid(w.id), kind: 'speak', wordId: null, title: t('Повторите вслух'), nl: w.nl, ru: w.ru, tr: w.tr });
 export const matchItem = (words) => ({
-  uid: uid('match'), kind: 'match', title: 'Найдите пары',
+  uid: uid('match'), kind: 'match', title: t('Найдите пары'),
   pairs: words.map((w) => ({ id: w.id, nl: w.nl, ru: w.ru })),
 });
 
@@ -79,59 +80,59 @@ export function matchItems(topic) {
 const sentenceAnswers = (s) => [s.nl, ...s.alts];
 export const buildItems = (level) =>
   pickFresh(`build:${level}`, SENTENCES[level], sessionLen()).map((s) => ({
-    uid: uid(s.id), kind: 'order', title: 'Составьте предложение', ru: s.ru, tokens: s.nl.split(' '), answers: sentenceAnswers(s),
+    uid: uid(s.id), kind: 'order', title: t('Составьте предложение'), ru: s.ru, tokens: s.nl.split(' '), answers: sentenceAnswers(s),
   }));
 export const gapItems = (level) =>
   pickFresh(`gap:${level}`, GAPS[level], sessionLen(), (g) => g[0]).map(([q, a, wrong, ru]) => ({
-    uid: uid(q), kind: 'choice', title: 'Заполните пропуск',
+    uid: uid(q), kind: 'choice', title: t('Заполните пропуск'),
     prompt: { text: q, lang: 'nl', gap: true, sub: ru }, options: shuffle([a, ...wrong]), answer: a, optLang: 'nl',
   }));
 export function listenSentenceItems(level) {
   const all = SENTENCES[level];
   return pickFresh(`listen:${level}`, all, sessionLen()).map((s) => ({
-    uid: uid(s.id), kind: 'choice', title: 'О чём эта фраза?',
+    uid: uid(s.id), kind: 'choice', title: t('О чём эта фраза?'),
     prompt: { audio: true, speak: s.nl },
-    options: shuffle([s.ru, ...sample(all.filter((x) => x.id !== s.id), 3).map((x) => x.ru)]), answer: s.ru, optLang: 'ru',
+    options: shuffle([s.ru, ...sample(all.filter((x) => x.id !== s.id), 3).map((x) => x.ru)]), answer: s.ru, optLang: UI,
   }));
 }
 export const dictationItems = (level) =>
   pickFresh(`dict:${level}`, SENTENCES[level], Math.min(6, sessionLen())).map((s) => ({
-    uid: uid(s.id), kind: 'type', title: 'Диктант: запишите услышанное',
-    prompt: { audio: true, speak: s.nl }, answers: sentenceAnswers(s), loose: true, placeholder: 'Что вы услышали?',
+    uid: uid(s.id), kind: 'type', title: t('Диктант: запишите услышанное'),
+    prompt: { audio: true, speak: s.nl }, answers: sentenceAnswers(s), loose: true, placeholder: t('Что вы услышали?'),
   }));
 export const translateItems = (level) =>
   pickFresh(`tr:${level}`, SENTENCES[level], Math.min(6, sessionLen())).map((s) => ({
-    uid: uid(s.id), kind: 'type', title: `Переведите на ${COURSE.acc}`,
-    prompt: { text: s.ru, lang: 'ru' }, answers: sentenceAnswers(s), loose: true, placeholder: 'Перевод…',
+    uid: uid(s.id), kind: 'type', title: t('Переведите на {acc}', { acc: COURSE.acc }),
+    prompt: { text: s.ru, lang: UI }, answers: sentenceAnswers(s), loose: true, placeholder: t('Перевод…'),
   }));
 export const speakSentenceItems = (level) =>
-  pickFresh(`speak:${level}`, SENTENCES[level], 6).map((s) => ({ uid: uid(s.id), kind: 'speak', title: 'Повторите вслух', nl: s.nl, ru: s.ru }));
+  pickFresh(`speak:${level}`, SENTENCES[level], 6).map((s) => ({ uid: uid(s.id), kind: 'speak', title: t('Повторите вслух'), nl: s.nl, ru: s.ru }));
 
 /* ---------- Грамматика и тексты ---------- */
 export function grammarItems(lesson) {
   return shuffle(lesson.exercises).map((e, i) => {
     if (e.t === 'order') {
-      return { uid: uid(`${lesson.id}:${i}`), kind: 'order', title: 'Составьте предложение', ru: e.ru, tokens: e.nl.split(' '), answers: [e.nl, ...(e.alts || [])] };
+      return { uid: uid(`${lesson.id}:${i}`), kind: 'order', title: t('Составьте предложение'), ru: e.ru, tokens: e.nl.split(' '), answers: [e.nl, ...(e.alts || [])] };
     }
     if (e.t === 'type') {
       return {
-        uid: uid(`${lesson.id}:${i}`), kind: 'type', title: 'Впишите пропущенное слово',
+        uid: uid(`${lesson.id}:${i}`), kind: 'type', title: t('Впишите пропущенное слово'),
         prompt: { text: e.q, lang: 'nl', gap: true, sub: [e.ru, e.hint && `(${e.hint})`].filter(Boolean).join(' ') },
-        answers: e.a, placeholder: 'Пропущенное слово',
+        answers: e.a, placeholder: t('Пропущенное слово'),
       };
     }
     const gap = e.q.includes('___');
     return {
-      uid: uid(`${lesson.id}:${i}`), kind: 'choice', title: gap ? 'Выберите правильный вариант' : 'Выберите ответ',
-      prompt: gap ? { text: e.q, lang: 'nl', gap: true, sub: e.ru } : { text: e.q, lang: 'ru', sub: e.ru },
+      uid: uid(`${lesson.id}:${i}`), kind: 'choice', title: gap ? t('Выберите правильный вариант') : t('Выберите ответ'),
+      prompt: gap ? { text: e.q, lang: 'nl', gap: true, sub: e.ru } : { text: e.q, lang: UI, sub: e.ru },
       options: shuffle([e.a, ...e.o]), answer: e.a, optLang: 'nl',
     };
   });
 }
 export const textItems = (text) =>
   text.questions.map(([q, opts], i) => ({
-    uid: uid(`${text.id}:${i}`), kind: 'choice', title: 'Вопрос по тексту',
-    prompt: { text: q, lang: 'ru' }, options: shuffle(opts), answer: opts[0], optLang: 'ru',
+    uid: uid(`${text.id}:${i}`), kind: 'choice', title: t('Вопрос по тексту'),
+    prompt: { text: q, lang: UI }, options: shuffle(opts), answer: opts[0], optLang: UI,
   }));
 
 /* ---------- Повторение ---------- */
@@ -162,7 +163,7 @@ export function challengeItems(day, rnd) {
   const items = [
     ...words.map((w, i) => ({ ...wordChoice(w, i % 2 ? 'ru2nl' : 'nl2ru', rnd), wordId: null })),
     ...gaps.map(([q, a, wrong, ru]) => ({
-      uid: uid(q), kind: 'choice', title: 'Заполните пропуск',
+      uid: uid(q), kind: 'choice', title: t('Заполните пропуск'),
       prompt: { text: q, lang: LANG, gap: true, sub: ru }, options: shuffle([a, ...wrong], rnd), answer: a, optLang: 'nl',
     })),
   ];
@@ -180,7 +181,7 @@ export function duelItems(seed, level) {
   const items = [
     ...words.map((w, i) => ({ ...wordChoice(w, i % 2 ? 'ru2nl' : 'nl2ru', rnd), wordId: null })),
     ...gaps.map(([q, a, wrong, ru]) => ({
-      uid: uid(q), kind: 'choice', title: 'Заполните пропуск',
+      uid: uid(q), kind: 'choice', title: t('Заполните пропуск'),
       prompt: { text: q, lang: LANG, gap: true, sub: ru }, options: shuffle([a, ...wrong], rnd), answer: a, optLang: 'nl',
     })),
   ];
@@ -194,12 +195,12 @@ export function songItems(song, songs) {
   const words = song.words.map(([nl, ru], i) => ({ id: `song:${song.id}:${i}`, nl, ru }));
   const others = (w, field) => sample(words.filter((x) => x.id !== w.id), 3).map((x) => x[field]);
   const kinds = [
-    (w) => ({ uid: uid(w.id), kind: 'choice', title: 'Выберите перевод', prompt: { text: w.nl, lang: 'nl', speak: w.nl }, options: shuffle([w.ru, ...others(w, 'ru')]), answer: w.ru, optLang: 'ru' }),
-    (w) => ({ uid: uid(w.id), kind: 'choice', title: 'Как это звучало в песне?', prompt: { text: w.ru, lang: 'ru' }, options: shuffle([w.nl, ...others(w, 'nl')]), answer: w.nl, optLang: 'nl' }),
-    (w) => ({ uid: uid(w.id), kind: 'choice', title: 'Что вы услышали?', prompt: { audio: true, speak: w.nl }, options: shuffle([w.ru, ...others(w, 'ru')]), answer: w.ru, optLang: 'ru' }),
+    (w) => ({ uid: uid(w.id), kind: 'choice', title: t('Выберите перевод'), prompt: { text: w.nl, lang: 'nl', speak: w.nl }, options: shuffle([w.ru, ...others(w, 'ru')]), answer: w.ru, optLang: UI }),
+    (w) => ({ uid: uid(w.id), kind: 'choice', title: t('Как это звучало в песне?'), prompt: { text: w.ru, lang: UI }, options: shuffle([w.nl, ...others(w, 'nl')]), answer: w.nl, optLang: 'nl' }),
+    (w) => ({ uid: uid(w.id), kind: 'choice', title: t('Что вы услышали?'), prompt: { audio: true, speak: w.nl }, options: shuffle([w.ru, ...others(w, 'ru')]), answer: w.ru, optLang: UI }),
     (w) => ({
-      uid: uid(w.id), kind: 'type', title: 'Напишите слово из песни',
-      prompt: { text: w.ru, lang: 'ru', sub: /^(de|het) /.test(w.nl) ? 'Вместе с артиклем de или het' : null },
+      uid: uid(w.id), kind: 'type', title: t('Напишите слово из песни'),
+      prompt: { text: w.ru, lang: UI, sub: /^(de|het) /.test(w.nl) ? t('Вместе с артиклем de или het') : null },
       answers: [w.nl],
     }),
   ];
@@ -207,8 +208,8 @@ export function songItems(song, songs) {
   items.splice(3, 0, matchItem(sample(words, 5)));
   const themes = sample(songs.filter((s) => s.id !== song.id), 3).map((s) => s.theme);
   items.unshift({
-    uid: uid(`${song.id}:theme`), kind: 'choice', title: 'О чём эта песня?',
-    prompt: { text: song.title, lang: 'ru', sub: song.artist }, options: shuffle([song.theme, ...themes]), answer: song.theme, optLang: 'ru',
+    uid: uid(`${song.id}:theme`), kind: 'choice', title: t('О чём эта песня?'),
+    prompt: { text: song.title, lang: UI, sub: song.artist }, options: shuffle([song.theme, ...themes]), answer: song.theme, optLang: UI,
   });
   return items;
 }

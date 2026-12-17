@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { backend } from './backend.js';
 import { addXP, bumpStat, claimOnce, setStatMax } from './store.js';
+import { t, UI_LANG } from '../i18n/index.js';
 
 export const DUEL_WIN_XP = 25;
 
@@ -65,15 +66,15 @@ export function stopPresence() {
 
 // «в сети», «был(а) 5 мин назад», «вчера», «12 марта»
 export function seenText(online, lastSeen) {
-  if (online) return 'в сети';
-  if (!lastSeen) return 'не в сети';
+  if (online) return t('в сети');
+  if (!lastSeen) return t('не в сети');
   const ms = Date.now() - Date.parse(lastSeen);
   const min = Math.round(ms / 60000);
-  if (min < 60) return `был(а) ${Math.max(1, min)} мин назад`;
+  if (min < 60) return t('был(а) {n} мин назад', { n: Math.max(1, min) });
   const h = Math.round(min / 60);
-  if (h < 24) return `был(а) ${h} ч назад`;
+  if (h < 24) return t('был(а) {n} ч назад', { n: h });
   const d = new Date(lastSeen);
   const days = Math.round(ms / 86400000);
-  if (days < 2) return `был(а) вчера в ${d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
-  return `был(а) ${d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}`;
+  if (days < 2) return t('был(а) вчера в {time}', { time: d.toLocaleTimeString(UI_LANG.locale, { hour: '2-digit', minute: '2-digit' }) });
+  return t('был(а) {date}', { date: d.toLocaleDateString(UI_LANG.locale, { day: 'numeric', month: 'long' }) });
 }

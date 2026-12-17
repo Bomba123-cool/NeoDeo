@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { NEW, UPDATES } from '../data/whatsnew.js';
 import { today, addDays } from '../lib/utils.js';
+import { t } from '../i18n/index.js';
 
 const KEY = 'neodeo:new-seen';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -21,7 +22,7 @@ export function markSeen(id) {
 export function NewBadge({ id, dot = false }) {
   const s = useSeen();
   if (!isNew(id, s)) return null;
-  return dot ? <span className="new-dot" aria-label="Новое" /> : <span className="new-badge">Новое</span>;
+  return dot ? <span className="new-dot" aria-label={t('Новое')} /> : <span className="new-badge">{t('Новое')}</span>;
 }
 
 // Последнее обновление, которое человек ещё не закрыл

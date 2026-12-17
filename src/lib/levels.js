@@ -1,5 +1,7 @@
 // Уровень игрока по общему опыту, звания и рамки для аватарки.
 // Уровень n начинается с 25·(n−1)² XP: 2-й — с 25, 5-й — с 400, 10-й — с 2025, 20-й — с 9025.
+import { t } from '../i18n/index.js';
+
 export const levelStart = (n) => 25 * (n - 1) ** 2;
 
 export function playerLevel(xp = 0) {
@@ -10,17 +12,17 @@ export function playerLevel(xp = 0) {
 }
 
 export const TITLES = [
-  [1, 'Новичок'], [3, 'Ученик'], [6, 'Знаток слов'], [10, 'Полиглот'], [15, 'Мастер'], [20, 'Эксперт'], [30, 'Легенда'],
+  [1, t('Новичок')], [3, t('Ученик')], [6, t('Знаток слов')], [10, t('Полиглот')], [15, t('Мастер')], [20, t('Эксперт')], [30, t('Легенда')],
 ];
 export const titleOf = (level) => TITLES.filter(([l]) => level >= l).pop()[1];
 
 // Рамки открываются на уровнях; последние две — с анимацией
 export const FRAMES = [
-  { id: 'bronze', level: 5, name: 'Бронзовая' },
-  { id: 'silver', level: 10, name: 'Серебряная' },
-  { id: 'gold', level: 15, name: 'Золотая' },
-  { id: 'emerald', level: 20, name: 'Изумрудная' },
-  { id: 'diamond', level: 25, name: 'Бриллиантовая' },
-  { id: 'legend', level: 30, name: 'Легендарная' },
+  { id: 'bronze', level: 5, name: t('Бронзовая') },
+  { id: 'silver', level: 10, name: t('Серебряная') },
+  { id: 'gold', level: 15, name: t('Золотая') },
+  { id: 'emerald', level: 20, name: t('Изумрудная') },
+  { id: 'diamond', level: 25, name: t('Бриллиантовая') },
+  { id: 'legend', level: 30, name: t('Легендарная') },
 ];
 export const frameOf = (level) => FRAMES.filter((f) => level >= f.level).pop() || null;

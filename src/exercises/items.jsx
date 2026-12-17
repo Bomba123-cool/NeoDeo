@@ -7,6 +7,7 @@ import { speak, stopSpeaking, canSpeak, canRecognize, canRecord, recognize, best
 import { checkTyped, normalize, shuffle, cx, lev } from '../lib/utils.js';
 import { getState, bumpStat } from '../lib/store.js';
 import { LANG, COURSE } from '../data/course.js';
+import { t, UI } from '../i18n/index.js';
 
 const autoplay = () => getState().settings.autoplay;
 
@@ -38,7 +39,7 @@ export function Prompt({ prompt, filled, revealed }) {
   if (audio) {
     return (
       <div className="prompt prompt-audio">
-        <button type="button" className="play-big" onClick={() => speak(say)} aria-label="Прослушать">
+        <button type="button" className="play-big" onClick={() => speak(say)} aria-label={t('Прослушать')}>
           <Volume2 size={34} />
         </button>
         <SpeakButton text={say} slow size="md" />
@@ -47,7 +48,7 @@ export function Prompt({ prompt, filled, revealed }) {
             <motion.p className="prompt-reveal" lang={LANG} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>{say}</motion.p>
           )}
         </AnimatePresence>
-        {!canSpeak && <p className="muted small">Браузер не поддерживает озвучку — включите голоса в системе или откройте сайт в Chrome/Safari.</p>}
+        {!canSpeak && <p className="muted small">{t('Браузер не поддерживает озвучку — включите голоса в системе или откройте сайт в Chrome/Safari.')}</p>}
       </div>
     );
   }
@@ -124,7 +125,7 @@ export function TypeItem({ item, onAnswer, locked }) {
     // Для целых предложений прощаем мелкие расхождения в одном-двух словах
     if (r === 'wrong' && item.loose && Math.max(...item.answers.map((a) => compareTyped(a, val).pct)) >= 85) r = 'typo';
     setRes(r);
-    const note = r === 'typo' ? 'Почти правильно — проверьте написание.' : r === 'article' ? 'Верно, но не забывайте артикль!' : null;
+    const note = r === 'typo' ? t('Почти правильно — проверьте написание.') : r === 'article' ? t('Верно, но не забывайте артикль!') : null;
     // Показываем тот вариант ответа, который ближе всего к написанному
     const got = normalize(val);
     const correct = r === 'wrong' || r === 'exact' ? item.answers[0]
@@ -151,19 +152,19 @@ export function TypeItem({ item, onAnswer, locked }) {
           value={val}
           onChange={(e) => setVal(e.target.value)}
           disabled={!!res || locked}
-          placeholder={item.placeholder || (item.answerLang === 'ru' ? 'Ответ по-русски' : `Напишите ${COURSE.adv}`)}
-          lang={item.answerLang === 'ru' ? 'ru' : LANG}
+          placeholder={item.placeholder || (item.answerLang === 'ru' ? t('Ответ по-русски') : t('Напишите {adv}', { adv: COURSE.adv }))}
+          lang={item.answerLang === 'ru' ? UI : LANG}
           autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
           maxLength={200}
-          aria-label="Ваш ответ"
+          aria-label={t('Ваш ответ')}
         />
         {item.answerLang !== 'ru' && (
-          <div className="special-keys" aria-label="Особые символы">
+          <div className="special-keys" aria-label={t('Особые символы')}>
             {SPECIAL.map((ch) => <button key={ch} type="button" className="key" onClick={() => insert(ch)} disabled={!!res} tabIndex={-1}>{ch}</button>)}
           </div>
         )}
-        {item.hint && !res && <p className="hint">Подсказка: {item.hint}</p>}
-        {!res && <button type="submit" className="btn btn-primary btn-block" disabled={!val.trim()}>Проверить</button>}
+        {item.hint && !res && <p className="hint">{t('Подсказка: {hint}', { hint: item.hint })}</p>}
+        {!res && <button type="submit" className="btn btn-primary btn-block" disabled={!val.trim()}>{t('Проверить')}</button>}
       </form>
     </>
   );
@@ -198,7 +199,7 @@ export function OrderItem({ item, onAnswer, locked }) {
         <div className="prompt-text">{item.ru}</div>
         {item.sub && <div className="prompt-sub">{item.sub}</div>}
       </div>
-      <div className={cx('build-line', res && `build-${res}`)} aria-label="Ваше предложение">
+      <div className={cx('build-line', res && `build-${res}`)} aria-label={t('Ваше предложение')}>
         <AnimatePresence initial={false}>
           {ans.map((x) => (
             <motion.button layout key={x.i} type="button" className="chip-word in" onClick={() => move(x, false)}
@@ -207,7 +208,7 @@ export function OrderItem({ item, onAnswer, locked }) {
             </motion.button>
           ))}
         </AnimatePresence>
-        {!ans.length && <span className="build-placeholder">Нажимайте на слова по порядку</span>}
+        {!ans.length && <span className="build-placeholder">{t('Нажимайте на слова по порядку')}</span>}
       </div>
       <div className="build-pool">
         {pool.map((x) => (
@@ -217,9 +218,9 @@ export function OrderItem({ item, onAnswer, locked }) {
       {!res && (
         <div className="row gap-s">
           <button type="button" className="btn btn-ghost" onClick={() => { setPool(shuffle(tokens)); setAns([]); }} disabled={!ans.length}>
-            <RotateCcw size={16} /> Сбросить
+            <RotateCcw size={16} /> {t('Сбросить')}
           </button>
-          <button type="button" className="btn btn-primary grow" onClick={check} disabled={pool.length > 0}>Проверить</button>
+          <button type="button" className="btn btn-primary grow" onClick={check} disabled={pool.length > 0}>{t('Проверить')}</button>
         </div>
       )}
     </>
@@ -243,7 +244,7 @@ export function MatchItem({ item, onAnswer, locked }) {
       setDone(next);
       setSel(null);
       if (next.size === item.pairs.length) {
-        onAnswer(mistakes.current <= 1, { correct: null, note: mistakes.current ? `Ошибок при сопоставлении: ${mistakes.current}` : 'Все пары без ошибок!' });
+        onAnswer(mistakes.current <= 1, { correct: null, note: mistakes.current ? t('Ошибок при сопоставлении: {n}', { n: mistakes.current }) : t('Все пары без ошибок!') });
       }
     } else {
       mistakes.current += 1;
@@ -260,7 +261,7 @@ export function MatchItem({ item, onAnswer, locked }) {
   );
   return (
     <>
-      <div className="prompt"><div className="prompt-text small-title">Соедините слово и перевод</div></div>
+      <div className="prompt"><div className="prompt-text small-title">{t('Соедините слово и перевод')}</div></div>
       <div className="match">
         <div className="match-col">
           {left.map((p) => <button key={p.id} type="button" className={cls('l', p)} onClick={() => pick('l', p)} disabled={done.has(p.id)}><Nl text={p.nl} /></button>)}
@@ -298,10 +299,10 @@ export function SpeakItem({ item, onAnswer, locked }) {
       setSt('result');
       if (r.pct >= 70) {
         if (r.pct >= 80) bumpStat('speakOk');
-        onAnswer(true, { correct: null, note: `Совпадение ${r.pct}%` });
+        onAnswer(true, { correct: null, note: t('Совпадение {pct}%', { pct: r.pct }) });
       }
     } catch (e) {
-      setError(SR_ERRORS[e.code] || 'Не удалось распознать речь.');
+      setError(SR_ERRORS[e.code] || t('Не удалось распознать речь.'));
       setSt('error');
     }
   };
@@ -344,50 +345,50 @@ export function SpeakItem({ item, onAnswer, locked }) {
               className={cx('mic', st === 'listening' && 'live')}
               onClick={() => (st === 'listening' ? ctl.current?.stop() : listen())}
               disabled={locked}
-              aria-label={st === 'listening' ? 'Остановить' : 'Говорить'}
+              aria-label={st === 'listening' ? t('Остановить') : t('Говорить')}
             >
               {st === 'listening' ? <Square size={26} /> : <Mic size={30} />}
             </button>
             <p className="speak-status" aria-live="polite">
-              {st === 'listening' ? (interim ? `«${interim}»` : 'Слушаю… произнесите фразу')
-                : st === 'result' ? <>Вы сказали: <b lang={LANG}>«{result.heard}»</b> — <b>{result.pct}%</b></>
+              {st === 'listening' ? (interim ? `«${interim}»` : t('Слушаю… произнесите фразу'))
+                : st === 'result' ? t('Вы сказали: {heard} — {pct}', { heard: <b lang={LANG}>«{result.heard}»</b>, pct: <b>{result.pct}%</b> })
                 : st === 'error' ? error
-                : 'Нажмите на микрофон и произнесите фразу'}
+                : t('Нажмите на микрофон и произнесите фразу')}
             </p>
             {st === 'result' && result.pct < 70 && !locked && (
               <div className="row center gap-s">
-                <button type="button" className="btn btn-secondary" onClick={listen}><RotateCcw size={16} /> Ещё раз</button>
-                {tries.current >= 2 && <button type="button" className="btn btn-ghost" onClick={() => onAnswer(false, { correct: item.nl })}>Пропустить</button>}
+                <button type="button" className="btn btn-secondary" onClick={listen}><RotateCcw size={16} /> {t('Ещё раз')}</button>
+                {tries.current >= 2 && <button type="button" className="btn btn-ghost" onClick={() => onAnswer(false, { correct: item.nl })}>{t('Пропустить')}</button>}
               </div>
             )}
           </>
         ) : canRecord ? (
           <>
-            <p className="muted small center">Ваш браузер не умеет распознавать речь, но вы можете записать себя и сравнить с образцом.</p>
+            <p className="muted small center">{t('Ваш браузер не умеет распознавать речь, но вы можете записать себя и сравнить с образцом.')}</p>
             <div className="row center gap-s">
               {st !== 'recording' ? (
-                <button type="button" className="mic" onClick={record} aria-label="Записать"><Mic size={30} /></button>
+                <button type="button" className="mic" onClick={record} aria-label={t('Записать')}><Mic size={30} /></button>
               ) : (
-                <button type="button" className="mic live" onClick={() => ctl.current?.stop()} aria-label="Стоп"><Square size={26} /></button>
+                <button type="button" className="mic live" onClick={() => ctl.current?.stop()} aria-label={t('Стоп')}><Square size={26} /></button>
               )}
             </div>
             {audioUrl && (
               <div className="row center gap-s">
-                <button type="button" className="btn btn-secondary" onClick={() => new Audio(audioUrl).play()}><Play size={16} /> Моя запись</button>
-                <button type="button" className="btn btn-secondary" onClick={() => speak(item.nl)}><Volume2 size={16} /> Образец</button>
+                <button type="button" className="btn btn-secondary" onClick={() => new Audio(audioUrl).play()}><Play size={16} /> {t('Моя запись')}</button>
+                <button type="button" className="btn btn-secondary" onClick={() => speak(item.nl)}><Volume2 size={16} /> {t('Образец')}</button>
               </div>
             )}
             {audioUrl && !locked && (
               <div className="row center gap-s">
-                <button type="button" className="btn btn-primary" onClick={() => onAnswer(true, { correct: null })}>Получилось похоже</button>
-                <button type="button" className="btn btn-ghost" onClick={() => onAnswer(false, { correct: item.nl })}>Ещё не очень</button>
+                <button type="button" className="btn btn-primary" onClick={() => onAnswer(true, { correct: null })}>{t('Получилось похоже')}</button>
+                <button type="button" className="btn btn-ghost" onClick={() => onAnswer(false, { correct: item.nl })}>{t('Ещё не очень')}</button>
               </div>
             )}
             {st === 'error' && <p className="speak-status">{error}</p>}
           </>
         ) : (
           <div className="row center gap-s">
-            <button type="button" className="btn btn-primary" onClick={() => onAnswer(true, { correct: null })} disabled={locked}>Я произнёс(ла) вслух</button>
+            <button type="button" className="btn btn-primary" onClick={() => onAnswer(true, { correct: null })} disabled={locked}>{t('Я произнёс(ла) вслух')}</button>
           </div>
         )}
       </div>

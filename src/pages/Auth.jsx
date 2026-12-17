@@ -10,15 +10,16 @@ import { checkEmail, checkUsername, passwordScore } from '../lib/validate.js';
 import { PasswordMeter } from './Settings.jsx';
 import { toast } from '../lib/toast.js';
 import { cx, debounce } from '../lib/utils.js';
+import { t } from '../i18n/index.js';
 
-function PasswordInput({ value, onChange, autoComplete, label = 'Пароль', invalid, name }) {
+function PasswordInput({ value, onChange, autoComplete, label = t('Пароль'), invalid, name }) {
   const [show, setShow] = useState(false);
   return (
     <label className="field"><span>{label}</span>
       <div className="input-wrap">
         <input className={cx('input', invalid && 'invalid')} type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} name={name}
           autoComplete={autoComplete} minLength={8} maxLength={72} required />
-        <button type="button" className="input-eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}>
+        <button type="button" className="input-eye" onClick={() => setShow((s) => !s)} aria-label={show ? t('Скрыть пароль') : t('Показать пароль')}>
           {show ? <EyeOff size={17} /> : <Eye size={17} />}
         </button>
       </div>
@@ -32,12 +33,12 @@ function CheckEmail({ email }) {
   return (
     <div className="center">
       <div className="big-icon ok"><MailCheck size={38} /></div>
-      <h2>Проверьте почту</h2>
-      <p className="muted">Мы отправили письмо на <b>{email}</b>. Откройте ссылку из письма в этом же браузере, чтобы подтвердить аккаунт.</p>
-      <p className="small muted">Письма нет? Проверьте папку «Спам».</p>
+      <h2>{t('Проверьте почту')}</h2>
+      <p className="muted">{t('Мы отправили письмо на {email}. Откройте ссылку из письма в этом же браузере, чтобы подтвердить аккаунт.', { email: <b>{email}</b> })}</p>
+      <p className="small muted">{t('Письма нет? Проверьте папку «Спам».')}</p>
       <button type="button" className="btn btn-secondary" disabled={wait > 0}
-        onClick={async () => { try { await backend.resendConfirmation(email); toast('Письмо отправлено ещё раз'); setWait(60); } catch (e) { toast(humanError(e), { kind: 'error' }); } }}>
-        {wait > 0 ? `Отправить ещё раз через ${wait} с` : 'Отправить ещё раз'}
+        onClick={async () => { try { await backend.resendConfirmation(email); toast(t('Письмо отправлено ещё раз')); setWait(60); } catch (e) { toast(humanError(e), { kind: 'error' }); } }}>
+        {wait > 0 ? t('Отправить ещё раз через {sec} с', { sec: wait }) : t('Отправить ещё раз')}
       </button>
     </div>
   );
@@ -83,7 +84,7 @@ export function RegisterForm({ onDone, compact }) {
         },
       });
       if (r.needsConfirm) setSent(email.trim());
-      else { toast('Аккаунт создан! Добро пожаловать 🎉', { kind: 'success' }); onDone?.(); }
+      else { toast(t('Аккаунт создан! Добро пожаловать 🎉'), { kind: 'success' }); onDone?.(); }
     } catch (ex) {
       toast(humanError(ex), { kind: 'error', ms: 5000 });
       await new Promise((r) => setTimeout(r, 1200));
@@ -94,11 +95,11 @@ export function RegisterForm({ onDone, compact }) {
   if (sent) return <CheckEmail email={sent} />;
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <label className="field"><span>Почта</span>
+      <label className="field"><span>{t('Почта')}</span>
         <input className={cx('input', touched.email && eErr && 'invalid')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, email: 1 }))} name="email" autoComplete="username" maxLength={254} required />
         {touched.email && eErr && <span className="field-err">{eErr}</span>}
       </label>
-      <label className="field"><span>Имя пользователя <small className="muted">— видно в рейтинге</small></span>
+      <label className="field"><span>{t('Имя пользователя')} <small className="muted">{t('— видно в рейтинге')}</small></span>
         <div className="input-wrap">
           <input className={cx('input', touched.username && (uErr || avail === false) && 'invalid')} value={username} onChange={(e) => setUsername(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, username: 1 }))} name="nickname" autoComplete="nickname" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={20} required />
           <span className="input-status">
@@ -107,19 +108,19 @@ export function RegisterForm({ onDone, compact }) {
             {avail === false && <X size={16} className="c-bad" />}
           </span>
         </div>
-        {(touched.username && uErr) ? <span className="field-err">{uErr}</span> : avail === false ? <span className="field-err">Это имя уже занято</span> : <span className="field-hint">3–20 символов: буквы, цифры, _ . -</span>}
+        {(touched.username && uErr) ? <span className="field-err">{uErr}</span> : avail === false ? <span className="field-err">{t('Это имя уже занято')}</span> : <span className="field-hint">{t('3–20 символов: буквы, цифры, _ . -')}</span>}
       </label>
       <PasswordInput value={pw} onChange={setPw} name="password" autoComplete="new-password" invalid={touched.pw && !sc.ok} />
       {pw && <PasswordMeter sc={sc} />}
       <input className="hp" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} aria-hidden="true" name="website" />
       <label className="check-field">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-        <span>Я согласен(на) с <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="link">политикой конфиденциальности</Link></span>
+        <span>{t('Я согласен(на) с {link}', { link: <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="link">{t('политикой конфиденциальности')}</Link> })}</span>
       </label>
       <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy || !valid}>
-        {busy ? <Loader2 size={18} className="spin" /> : null} Создать бесплатный аккаунт
+        {busy ? <Loader2 size={18} className="spin" /> : null} {t('Создать бесплатный аккаунт')}
       </button>
-      {!compact && <p className="small muted center">Уже есть аккаунт? <Link to="/auth?mode=login" className="link">Войти</Link></p>}
+      {!compact && <p className="small muted center">{t('Уже есть аккаунт?')} <Link to="/auth?mode=login" className="link">{t('Войти')}</Link></p>}
     </form>
   );
 }
@@ -141,17 +142,17 @@ function LoginForm() {
     const pass = String(fd.get('password') ?? pw);
     setEmail(id); setPw(pass);
     if (id && !id.includes('@')) {
-      setErr('Для входа нужна почта, а не имя пользователя. Если телефон подставил имя, сотрите его и введите почту — пароль подставится сам.');
+      setErr(t('Для входа нужна почта, а не имя пользователя. Если телефон подставил имя, сотрите его и введите почту — пароль подставится сам.'));
       return;
     }
     const eErr = checkEmail(id);
     if (eErr) { setErr(eErr); return; }
-    if (!pass) { setErr('Введите пароль.'); return; }
+    if (!pass) { setErr(t('Введите пароль.')); return; }
     setErr('');
     setBusy(true);
     try {
       await backend.signIn({ email: id, password: pass });
-      toast('С возвращением!', { kind: 'success' });
+      toast(t('С возвращением!'), { kind: 'success' });
       navigate(safeNext(new URLSearchParams(location.hash.split('?')[1] || '')) || '/');
     } catch (ex) {
       if (/not confirmed/i.test(ex?.message || '')) setUnconfirmed(true);
@@ -163,19 +164,19 @@ function LoginForm() {
   if (unconfirmed) return <CheckEmail email={email.trim()} />;
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <label className="field"><span>Почта</span>
+      <label className="field"><span>{t('Почта')}</span>
         <input className={cx('input', err && 'invalid')} type="email" name="email" value={email} onChange={(e) => { setEmail(e.target.value); setErr(''); }}
           autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" maxLength={254} required autoFocus />
       </label>
       <PasswordInput value={pw} onChange={(v) => { setPw(v); setErr(''); }} name="password" autoComplete="current-password" />
       {err && <p className="field-err" role="alert">{err}</p>}
       <div className="row between small">
-        <Link to="/auth?mode=reset" className="link">Забыли пароль?</Link>
+        <Link to="/auth?mode=reset" className="link">{t('Забыли пароль?')}</Link>
       </div>
       <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy}>
-        {busy && <Loader2 size={18} className="spin" />} Войти
+        {busy && <Loader2 size={18} className="spin" />} {t('Войти')}
       </button>
-      <p className="small muted center">Нет аккаунта? <Link to="/auth?mode=register" className="link">Создать бесплатно</Link></p>
+      <p className="small muted center">{t('Нет аккаунта?')} <Link to="/auth?mode=register" className="link">{t('Создать бесплатно')}</Link></p>
     </form>
   );
 }
@@ -196,20 +197,20 @@ function ResetForm() {
     return (
       <div className="center">
         <div className="big-icon ok"><MailCheck size={38} /></div>
-        <h2>Письмо отправлено</h2>
-        <p className="muted">Если аккаунт с адресом <b>{email}</b> существует, вы получите письмо со ссылкой для смены пароля.</p>
-        <Link to="/auth?mode=login" className="btn btn-secondary">Вернуться ко входу</Link>
+        <h2>{t('Письмо отправлено')}</h2>
+        <p className="muted">{t('Если аккаунт с адресом {email} существует, вы получите письмо со ссылкой для смены пароля.', { email: <b>{email}</b> })}</p>
+        <Link to="/auth?mode=login" className="btn btn-secondary">{t('Вернуться ко входу')}</Link>
       </div>
     );
   }
   return (
     <form className="form" onSubmit={submit}>
-      <p className="muted">Укажите почту — мы пришлём ссылку для смены пароля.</p>
-      <label className="field"><span>Почта</span>
+      <p className="muted">{t('Укажите почту — мы пришлём ссылку для смены пароля.')}</p>
+      <label className="field"><span>{t('Почта')}</span>
         <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" autoCapitalize="none" maxLength={254} required autoFocus />
       </label>
-      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy || !!checkEmail(email)}>Отправить ссылку</button>
-      <p className="small muted center"><Link to="/auth?mode=login" className="link">Назад ко входу</Link></p>
+      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy || !!checkEmail(email)}>{t('Отправить ссылку')}</button>
+      <p className="small muted center"><Link to="/auth?mode=login" className="link">{t('Назад ко входу')}</Link></p>
     </form>
   );
 }
@@ -225,16 +226,16 @@ function UpdateForm() {
     e.preventDefault();
     if (!sc.ok || pw !== pw2 || busy) return;
     setBusy(true);
-    try { await backend.updatePassword(pw); setRecovery(false); toast('Пароль обновлён', { kind: 'success' }); navigate('/'); }
+    try { await backend.updatePassword(pw); setRecovery(false); toast(t('Пароль обновлён'), { kind: 'success' }); navigate('/'); }
     catch (ex) { toast(humanError(ex), { kind: 'error' }); }
     setBusy(false);
   };
   return (
     <form className="form" onSubmit={submit}>
-      <PasswordInput value={pw} onChange={setPw} autoComplete="new-password" label="Новый пароль" />
+      <PasswordInput value={pw} onChange={setPw} autoComplete="new-password" label={t('Новый пароль')} />
       {pw && <PasswordMeter sc={sc} />}
-      <PasswordInput value={pw2} onChange={setPw2} autoComplete="new-password" label="Повторите пароль" invalid={pw2 && pw2 !== pw} />
-      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={!sc.ok || pw !== pw2 || busy}>Сохранить пароль</button>
+      <PasswordInput value={pw2} onChange={setPw2} autoComplete="new-password" label={t('Повторите пароль')} invalid={pw2 && pw2 !== pw} />
+      <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={!sc.ok || pw !== pw2 || busy}>{t('Сохранить пароль')}</button>
     </form>
   );
 }
@@ -243,7 +244,7 @@ function UpdateForm() {
 const NEXT_PAGES = ['/premium'];
 const safeNext = (params) => (NEXT_PAGES.includes(params.get('next')) ? params.get('next') : null);
 
-const TITLES = { login: 'Вход', register: 'Создать аккаунт', reset: 'Восстановление пароля', update: 'Новый пароль' };
+const TITLES = { login: t('Вход'), register: t('Создать аккаунт'), reset: t('Восстановление пароля'), update: t('Новый пароль') };
 
 export default function Auth() {
   const [params] = useSearchParams();
@@ -253,7 +254,7 @@ export default function Auth() {
   let mode = TITLES[params.get('mode')] ? params.get('mode') : 'login';
   if (recovery) mode = 'update';
   if (!accountsEnabled) {
-    return <div className="auth-page"><div className="card auth-card"><h1>Аккаунты</h1><p className="muted">Сервер аккаунтов ещё не подключён. Пока что прогресс хранится на этом устройстве.</p><Link to="/" className="btn btn-secondary">На главную</Link></div></div>;
+    return <div className="auth-page"><div className="card auth-card"><h1>{t('Аккаунты')}</h1><p className="muted">{t('Сервер аккаунтов ещё не подключён. Пока что прогресс хранится на этом устройстве.')}</p><Link to="/" className="btn btn-secondary">{t('На главную')}</Link></div></div>;
   }
   // pathname: пока страница входа исчезает с анимацией, адрес уже другой — не перенаправляем повторно
   if (user && mode !== 'update' && pathname === '/auth') return <Navigate to={safeNext(params) || '/profile'} replace />;
@@ -262,7 +263,7 @@ export default function Auth() {
       <motion.div className="card auth-card" layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
         <Link to="/" className="logo auth-logo"><span className="logo-mark">N</span><span className="logo-text">Neo<b>Deo</b></span></Link>
         <h1>{TITLES[mode]}</h1>
-        {mode === 'register' && <p className="muted">Бесплатно для всех: синхронизация прогресса, рейтинг и напоминания.</p>}
+        {mode === 'register' && <p className="muted">{t('Бесплатно для всех: синхронизация прогресса, рейтинг и напоминания.')}</p>}
         <AnimatePresence mode="wait">
           <motion.div key={mode} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
             {mode === 'login' && <LoginForm />}

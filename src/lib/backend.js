@@ -3,6 +3,7 @@
 // чтобы можно было проверить регистрацию, рейтинг и вызов дня.
 import { createClient } from '@supabase/supabase-js';
 import { amsterdamDay, addDays, today } from './utils.js';
+import { t } from '../i18n/index.js';
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL;
 const KEY_ = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -33,48 +34,48 @@ export function avatarUrl(avatar) {
 export function humanError(e) {
   const msg = String(e?.message || e || '');
   const code = e?.code || '';
-  if (/promo_invalid/.test(msg)) return 'Такого промокода нет или он уже отключён. Проверьте, нет ли опечатки.';
-  if (/promo_already_used/.test(msg)) return 'Вы уже вводили этот промокод.';
-  if (/promo_exhausted/.test(msg)) return 'Этот промокод уже использовали все, для кого он был создан.';
-  if (/too_many_attempts/.test(msg)) return 'Слишком много попыток ввода промокода. Попробуйте через час.';
-  if (/premium_required/.test(msg)) return 'Этот урок доступен с подпиской NeoDeo Plus.';
-  if (/already_subscribed/.test(msg)) return 'Подписка уже оформлена. Управлять ею можно на странице NeoDeo Plus.';
-  if (/no_customer/.test(msg)) return 'Не нашли оплаченную подписку для этого аккаунта.';
-  if (/payment_unavailable|not_configured/.test(msg)) return 'Оплата сейчас недоступна. Попробуйте позже.';
-  if (/user_not_found/.test(msg)) return 'Пользователь с таким именем не найден. Проверьте написание.';
-  if (/cannot_friend_self/.test(msg)) return 'Это ваш собственный ник 🙂';
-  if (/friend_limit/.test(msg)) return 'Достигнут предел: 200 друзей.';
-  if (/request_limit/.test(msg)) return 'Слишком много заявок ждут ответа. Подождите, пока на них ответят.';
-  if (/not_friends/.test(msg)) return 'Вызвать можно только друга.';
-  if (/duel_limit/.test(msg)) return 'Слишком много открытых дуэлей. Дождитесь ответа на прошлые.';
-  if (/duel_expired/.test(msg)) return 'Время на дуэль вышло (48 часов).';
-  if (/duel_closed/.test(msg)) return 'Эта дуэль уже завершена.';
-  if (/race_exists/.test(msg)) return 'С этим другом гонка на этой неделе уже есть.';
-  if (/race_limit/.test(msg)) return 'На этой неделе уже много гонок. Попробуйте в понедельник.';
-  if (/invalid_result/.test(msg)) return 'Не удалось сохранить результат.';
-  if (/forbidden/i.test(msg)) return 'Нет прав на это действие. Войдите в админ-панель с кодом из приложения.';
-  if (/cannot_target_self/.test(msg)) return 'Это действие нельзя применить к своему аккаунту.';
-  if (/cannot_target_admin/.test(msg)) return 'Это действие нельзя применить к администратору.';
-  if (/not_found/.test(msg)) return 'Пользователь не найден — возможно, он уже удалён.';
-  if (/totp|mfa|factor/i.test(msg) && /invalid|incorrect|wrong/i.test(msg)) return 'Неверный код. Введите 6 цифр из приложения — код меняется каждые 30 секунд.';
-  if (/payload too large|exceeded the maximum|too_big/i.test(msg)) return 'Картинка слишком большая. Выберите другое фото.';
-  if (/mime type|not_image|invalid_image/i.test(msg)) return 'Этот файл не похож на фото. Подойдут JPEG, PNG, WebP или HEIC.';
-  if (e?.status === 429 || /rate limit|too many/i.test(msg)) return 'Слишком много попыток. Подождите пару минут и попробуйте снова.';
-  if (/email address not authorized|not authorized/i.test(msg)) return 'Письма на этот адрес пока не отправляются: мы подключаем почтовый сервис. Попробуйте позже.';
-  if (/invalid login credentials/i.test(msg)) return 'Неверная почта или пароль.';
-  if (/banned/i.test(msg)) return 'Этот аккаунт заблокирован администратором.';
-  if (/email not confirmed/i.test(msg)) return 'Сначала подтвердите почту — мы отправили вам письмо со ссылкой.';
-  if (/already registered|already exists/i.test(msg)) return 'Аккаунт с этой почтой уже существует.';
-  if (/username_taken|duplicate key|profiles_username/i.test(msg) || code === '23505') return 'Это имя пользователя уже занято.';
-  if (/database error saving new user/i.test(msg)) return 'Не удалось создать аккаунт. Возможно, имя пользователя уже занято.';
-  if (/weak|pwned|leaked/i.test(msg)) return 'Этот пароль слишком простой или встречался в утечках. Придумайте другой.';
-  if (/password should be|at least/i.test(msg)) return 'Пароль слишком короткий: нужно минимум 8 символов.';
-  if (/same password|different from the old/i.test(msg)) return 'Новый пароль должен отличаться от старого.';
-  if (/invalid email|unable to validate email/i.test(msg)) return 'Проверьте адрес почты.';
-  if (/expired|invalid.*(token|link|code)|otp/i.test(msg)) return 'Ссылка устарела или уже использована. Запросите новую.';
-  if (/failed to fetch|network|load failed/i.test(msg)) return 'Нет соединения с сервером. Проверьте интернет.';
-  if (/not authenticated|jwt/i.test(msg)) return 'Сессия истекла. Войдите снова.';
-  return 'Что-то пошло не так. Попробуйте ещё раз.';
+  if (/promo_invalid/.test(msg)) return t('Такого промокода нет или он уже отключён. Проверьте, нет ли опечатки.');
+  if (/promo_already_used/.test(msg)) return t('Вы уже вводили этот промокод.');
+  if (/promo_exhausted/.test(msg)) return t('Этот промокод уже использовали все, для кого он был создан.');
+  if (/too_many_attempts/.test(msg)) return t('Слишком много попыток ввода промокода. Попробуйте через час.');
+  if (/premium_required/.test(msg)) return t('Этот урок доступен с подпиской NeoDeo Plus.');
+  if (/already_subscribed/.test(msg)) return t('Подписка уже оформлена. Управлять ею можно на странице NeoDeo Plus.');
+  if (/no_customer/.test(msg)) return t('Не нашли оплаченную подписку для этого аккаунта.');
+  if (/payment_unavailable|not_configured/.test(msg)) return t('Оплата сейчас недоступна. Попробуйте позже.');
+  if (/user_not_found/.test(msg)) return t('Пользователь с таким именем не найден. Проверьте написание.');
+  if (/cannot_friend_self/.test(msg)) return t('Это ваш собственный ник 🙂');
+  if (/friend_limit/.test(msg)) return t('Достигнут предел: 200 друзей.');
+  if (/request_limit/.test(msg)) return t('Слишком много заявок ждут ответа. Подождите, пока на них ответят.');
+  if (/not_friends/.test(msg)) return t('Вызвать можно только друга.');
+  if (/duel_limit/.test(msg)) return t('Слишком много открытых дуэлей. Дождитесь ответа на прошлые.');
+  if (/duel_expired/.test(msg)) return t('Время на дуэль вышло (48 часов).');
+  if (/duel_closed/.test(msg)) return t('Эта дуэль уже завершена.');
+  if (/race_exists/.test(msg)) return t('С этим другом гонка на этой неделе уже есть.');
+  if (/race_limit/.test(msg)) return t('На этой неделе уже много гонок. Попробуйте в понедельник.');
+  if (/invalid_result/.test(msg)) return t('Не удалось сохранить результат.');
+  if (/forbidden/i.test(msg)) return t('Нет прав на это действие. Войдите в админ-панель с кодом из приложения.');
+  if (/cannot_target_self/.test(msg)) return t('Это действие нельзя применить к своему аккаунту.');
+  if (/cannot_target_admin/.test(msg)) return t('Это действие нельзя применить к администратору.');
+  if (/not_found/.test(msg)) return t('Пользователь не найден — возможно, он уже удалён.');
+  if (/totp|mfa|factor/i.test(msg) && /invalid|incorrect|wrong/i.test(msg)) return t('Неверный код. Введите 6 цифр из приложения — код меняется каждые 30 секунд.');
+  if (/payload too large|exceeded the maximum|too_big/i.test(msg)) return t('Картинка слишком большая. Выберите другое фото.');
+  if (/mime type|not_image|invalid_image/i.test(msg)) return t('Этот файл не похож на фото. Подойдут JPEG, PNG, WebP или HEIC.');
+  if (e?.status === 429 || /rate limit|too many/i.test(msg)) return t('Слишком много попыток. Подождите пару минут и попробуйте снова.');
+  if (/email address not authorized|not authorized/i.test(msg)) return t('Письма на этот адрес пока не отправляются: мы подключаем почтовый сервис. Попробуйте позже.');
+  if (/invalid login credentials/i.test(msg)) return t('Неверная почта или пароль.');
+  if (/banned/i.test(msg)) return t('Этот аккаунт заблокирован администратором.');
+  if (/email not confirmed/i.test(msg)) return t('Сначала подтвердите почту — мы отправили вам письмо со ссылкой.');
+  if (/already registered|already exists/i.test(msg)) return t('Аккаунт с этой почтой уже существует.');
+  if (/username_taken|duplicate key|profiles_username/i.test(msg) || code === '23505') return t('Это имя пользователя уже занято.');
+  if (/database error saving new user/i.test(msg)) return t('Не удалось создать аккаунт. Возможно, имя пользователя уже занято.');
+  if (/weak|pwned|leaked/i.test(msg)) return t('Этот пароль слишком простой или встречался в утечках. Придумайте другой.');
+  if (/password should be|at least/i.test(msg)) return t('Пароль слишком короткий: нужно минимум 8 символов.');
+  if (/same password|different from the old/i.test(msg)) return t('Новый пароль должен отличаться от старого.');
+  if (/invalid email|unable to validate email/i.test(msg)) return t('Проверьте адрес почты.');
+  if (/expired|invalid.*(token|link|code)|otp/i.test(msg)) return t('Ссылка устарела или уже использована. Запросите новую.');
+  if (/failed to fetch|network|load failed/i.test(msg)) return t('Нет соединения с сервером. Проверьте интернет.');
+  if (/not authenticated|jwt/i.test(msg)) return t('Сессия истекла. Войдите снова.');
+  return t('Что-то пошло не так. Попробуйте ещё раз.');
 }
 
 /* ---------- Преобразование профиля ---------- */
@@ -688,13 +689,13 @@ function mockBackend() {
       const code = 'NEO' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => abc[b % 32]).join('');
       const p = { id: Date.now(), code, note: String(note || '').slice(0, 60), days: days || null, max_uses: uses, uses: 0, active: true, created_at: now(), users: [] };
       db.promos = [p, ...(db.promos || [])];
-      logAction(me, 'promo_create', { profile: { username: p.note } }, `${days ? `${days} дн.` : 'навсегда'}, до ${uses} чел.`);
+      logAction(me, 'promo_create', { profile: { username: p.note } }, `${days ? `${days} дн.` : 'навсегда'}, до ${uses} чел.`); // i18n-ignore (админ-панель не переводится)
       return delay({ id: p.id, code });
     },
     async adminPromoDisable(id) {
       const me = adminGuard();
       const p = (db.promos || []).find((x) => x.id === id);
-      if (p?.active) { p.active = false; logAction(me, 'promo_disable', { profile: { username: p.note } }, 'промокод отключён'); }
+      if (p?.active) { p.active = false; logAction(me, 'promo_disable', { profile: { username: p.note } }, 'промокод отключён'); } // i18n-ignore
       return delay();
     },
 
@@ -744,7 +745,7 @@ function mockBackend() {
     async adminBan(id, hours) {
       const me = adminGuard(); const u = adminTarget(id, me);
       u.banned_until = hours ? new Date(Date.now() + hours * 3600e3).toISOString() : null;
-      logAction(me, hours ? 'ban' : 'unban', u, hours ? `${hours} ч` : null);
+      logAction(me, hours ? 'ban' : 'unban', u, hours ? `${hours} ч` : null); // i18n-ignore
       return delay(u.banned_until);
     },
     async adminClearAvatar(id) {
@@ -776,7 +777,7 @@ function mockBackend() {
 }
 
 function offBackend() {
-  const off = () => { throw new Error('Сервер не подключён'); };
+  const off = () => { throw new Error('Сервер не подключён'); }; // i18n-ignore (внутренняя ошибка)
   return {
     mode: 'off',
     init: async () => ({ recovery: false, error: null }),

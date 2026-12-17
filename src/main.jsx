@@ -28,13 +28,14 @@ import Premium from './pages/Premium.jsx';
 import Onboarding from './pages/Onboarding.jsx';
 import { Unsubscribe, Privacy, NotFound } from './pages/Misc.jsx';
 import { COURSE } from './data/course.js';
+import { t } from './i18n/index.js';
 
-document.title = `NeoDeo — ${COURSE.acc} по-русски`;
+document.title = t('NeoDeo — {course} по-русски', { course: COURSE.acc });
 
 // Защита от встраивания сайта в чужие страницы (clickjacking):
 // GitHub Pages не умеет отдавать заголовок X-Frame-Options
 if (window.top !== window.self) {
-  document.body.textContent = 'NeoDeo нельзя открывать внутри другого сайта.';
+  document.body.textContent = t('NeoDeo нельзя открывать внутри другого сайта.');
   throw new Error('framed');
 }
 

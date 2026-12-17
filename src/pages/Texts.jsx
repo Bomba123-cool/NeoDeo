@@ -13,6 +13,7 @@ import { textItems } from '../exercises/generators.js';
 import { speak, stopSpeaking, canSpeak } from '../lib/speech.js';
 import { cx, pl } from '../lib/utils.js';
 import { LANG } from '../data/course.js';
+import { t } from '../i18n/index.js';
 
 export function TextList() {
   const [params, setParams] = useSearchParams();
@@ -22,18 +23,18 @@ export function TextList() {
   const { open, waiting } = usePlus();
   return (
     <div>
-      <PageHeader title="Тексты и диалоги" subtitle={`Живой язык в контексте: слушайте, читайте, нажимайте на незнакомые слова. Прочитано ${TEXTS.filter((t) => done[`text:${t.id}`]).length} из ${CATALOG.texts.length}.`} />
-      {!open && !waiting && <PlusBanner title={`Тексты и диалоги — в ${PLUS_NAME}`} text={`${pl(CATALOG.texts.length, 'текст', 'текста', 'текстов')} и диалогов всех уровней: с озвучкой, переводом каждого слова и вопросами.`} />}
-      {waiting && <Spinner label="Загружаем тексты…" />}
-      <Segmented className="level-seg" label="Уровень" value={level} onChange={(v) => setParams({ level: v }, { replace: true })} options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
+      <PageHeader title={t('Тексты и диалоги')} subtitle={t('Живой язык в контексте: слушайте, читайте, нажимайте на незнакомые слова. Прочитано {read} из {total}.', { read: TEXTS.filter((x) => done[`text:${x.id}`]).length, total: CATALOG.texts.length })} />
+      {!open && !waiting && <PlusBanner title={t('Тексты и диалоги — в {plus}', { plus: PLUS_NAME })} text={t('{texts} и диалогов всех уровней: с озвучкой, переводом каждого слова и вопросами.', { texts: pl(CATALOG.texts.length, 'текст', 'текста', 'текстов') })} />}
+      {waiting && <Spinner label={t('Загружаем тексты…')} />}
+      <Segmented className="level-seg" label={t('Уровень')} value={level} onChange={(v) => setParams({ level: v }, { replace: true })} options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
       <motion.div key={level} className="text-grid" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
         {!open && !waiting && CATALOG.texts.filter((t) => t.level === level).map((t) => <LockedTextCard key={t.id} t={t} />)}
-        {textsOf(level).map((t) => (
-          <Link key={t.id} to={`/texts/${t.id}`} className={cx('text-card', done[`text:${t.id}`] && 'done')}>
-            <span className="text-emoji">{t.icon}</span>
-            <b>{t.title}</b>
-            <span className="muted small" lang={LANG}>{t.nl}</span>
-            <span className="tag">{t.kind === 'dialog' ? 'Диалог' : 'Текст'} · {t.lines.length} фраз{done[`text:${t.id}`] ? ' · прочитан' : ''}</span>
+        {textsOf(level).map((tx) => (
+          <Link key={tx.id} to={`/texts/${tx.id}`} className={cx('text-card', done[`text:${tx.id}`] && 'done')}>
+            <span className="text-emoji">{tx.icon}</span>
+            <b>{tx.title}</b>
+            <span className="muted small" lang={LANG}>{tx.nl}</span>
+            <span className="tag">{tx.kind === 'dialog' ? t('Диалог') : t('Текст')} · {pl(tx.lines.length, 'фраза', 'фразы', 'фраз')}{done[`text:${tx.id}`] ? ` · ${t('прочитан')}` : ''}</span>
           </Link>
         ))}
       </motion.div>
@@ -62,7 +63,7 @@ function Line({ line, idx, active, showRu, glossary, onWord }) {
       </div>
       <div className="line-tools">
         <SpeakButton text={nl} size="sm" />
-        {!showRu && <button type="button" className="icon-btn icon-btn-sm" onClick={() => setOpen((o) => !o)} aria-label="Перевод фразы" title="Перевод">{open ? <EyeOff size={15} /> : <Eye size={15} />}</button>}
+        {!showRu && <button type="button" className="icon-btn icon-btn-sm" onClick={() => setOpen((o) => !o)} aria-label={t('Перевод фразы')} title={t('Перевод')}>{open ? <EyeOff size={15} /> : <Eye size={15} />}</button>}
       </div>
     </div>
   );
@@ -70,7 +71,7 @@ function Line({ line, idx, active, showRu, glossary, onWord }) {
 
 export function TextReader() {
   const { id } = useParams();
-  const t = TEXT_BY_ID[id];
+  const text = TEXT_BY_ID[id];
   const done = useStore((s) => s.done[`text:${id}`]);
   const [showRu, setShowRu] = useState(false);
   const [playing, setPlaying] = useState(-1);
@@ -83,15 +84,15 @@ export function TextReader() {
     window.addEventListener('scroll', close, { passive: true });
     return () => window.removeEventListener('scroll', close);
   }, [pop]);
-  if (!t) return lockedText(id) ? <PlusGate title={lockedText(id).title} /> : <Navigate to="/texts" replace />;
+  if (!text) return lockedText(id) ? <PlusGate title={lockedText(id).title} /> : <Navigate to="/texts" replace />;
 
   const playAll = async () => {
     if (playing >= 0) { stop.current = true; stopSpeaking(); setPlaying(-1); return; }
     stop.current = false;
-    for (let i = 0; i < t.lines.length; i++) {
+    for (let i = 0; i < text.lines.length; i++) {
       if (stop.current) break;
       setPlaying(i);
-      await speak(t.lines[i][1]);
+      await speak(text.lines[i][1]);
     }
     setPlaying(-1);
   };
@@ -106,33 +107,33 @@ export function TextReader() {
   return (
     <article className="reader">
       <PageHeader
-        back={`/texts?level=${t.level}`}
-        eyebrow={<><LevelBadge level={t.level} /> {t.kind === 'dialog' ? 'Диалог' : 'Текст'}</>}
-        title={<><span className="title-emoji">{t.icon}</span> {t.title}</>}
-        subtitle={<span lang={LANG}>{t.nl}</span>}
+        back={`/texts?level=${text.level}`}
+        eyebrow={<><LevelBadge level={text.level} /> {text.kind === 'dialog' ? t('Диалог') : t('Текст')}</>}
+        title={<><span className="title-emoji">{text.icon}</span> {text.title}</>}
+        subtitle={<span lang={LANG}>{text.nl}</span>}
       />
       <div className="reader-tools">
-        {canSpeak && <button type="button" className="btn btn-secondary" onClick={playAll}>{playing >= 0 ? <><Square size={16} /> Стоп</> : <><Play size={16} /> Слушать всё</>}</button>}
-        <button type="button" className="btn btn-ghost" onClick={() => setShowRu((v) => !v)}>{showRu ? <><EyeOff size={16} /> Скрыть перевод</> : <><Eye size={16} /> Показать перевод</>}</button>
+        {canSpeak && <button type="button" className="btn btn-secondary" onClick={playAll}>{playing >= 0 ? <><Square size={16} /> {t('Стоп')}</> : <><Play size={16} /> {t('Слушать всё')}</>}</button>}
+        <button type="button" className="btn btn-ghost" onClick={() => setShowRu((v) => !v)}>{showRu ? <><EyeOff size={16} /> {t('Скрыть перевод')}</> : <><Eye size={16} /> {t('Показать перевод')}</>}</button>
       </div>
-      <p className="muted small">Нажмите на любое слово, чтобы услышать его и увидеть перевод.</p>
+      <p className="muted small">{t('Нажмите на любое слово, чтобы услышать его и увидеть перевод.')}</p>
       <div className="card lines" onClick={(e) => { if (!e.target.closest('.wtap')) setPop(null); }}>
-        {t.lines.map((l, i) => <Line key={i} idx={i} line={l} active={playing === i} showRu={showRu} glossary={t.glossary} onWord={onWord} />)}
+        {text.lines.map((l, i) => <Line key={i} idx={i} line={l} active={playing === i} showRu={showRu} glossary={text.glossary} onWord={onWord} />)}
       </div>
 
-      <h3 className="section-title">Словарик</h3>
+      <h3 className="section-title">{t('Словарик')}</h3>
       <div className="glossary">
-        {t.glossary.map(([nl, ru]) => (
+        {text.glossary.map(([nl, ru]) => (
           <div key={nl} className="gloss-row"><SpeakButton text={nl} size="sm" /><Nl text={nl} /><span className="muted">{ru}</span></div>
         ))}
       </div>
 
       <div className="card practice-cta">
         <div>
-          <h3>{done ? 'Текст прочитан' : 'Проверьте понимание'}</h3>
-          <p className="muted small">{t.questions.length} вопроса по содержанию</p>
+          <h3>{done ? t('Текст прочитан') : t('Проверьте понимание')}</h3>
+          <p className="muted small">{t('{questions} по содержанию', { questions: pl(text.questions.length, 'вопрос', 'вопроса', 'вопросов') })}</p>
         </div>
-        <Link to={`/texts/${t.id}/quiz`} className="btn btn-primary btn-lg"><BookOpenCheck size={18} /> Ответить на вопросы</Link>
+        <Link to={`/texts/${text.id}/quiz`} className="btn btn-primary btn-lg"><BookOpenCheck size={18} /> {t('Ответить на вопросы')}</Link>
       </div>
 
       <AnimatePresence>
@@ -143,7 +144,7 @@ export function TextReader() {
             initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
           >
             <b lang={LANG}>{pop.word}</b>
-            <span>{pop.tr || 'Нет в словаре — откройте перевод фразы'}</span>
+            <span>{pop.tr || t('Нет в словаре — откройте перевод фразы')}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -153,20 +154,20 @@ export function TextReader() {
 
 export function TextQuiz() {
   const { id } = useParams();
-  const t = TEXT_BY_ID[id];
-  if (!t) return lockedText(id) ? <PlusGate title={lockedText(id).title} /> : <Navigate to="/texts" replace />;
+  const text = TEXT_BY_ID[id];
+  if (!text) return lockedText(id) ? <PlusGate title={lockedText(id).title} /> : <Navigate to="/texts" replace />;
   return (
     <Session
-      title={t.title}
+      title={text.title}
       back={`/texts/${id}`}
-      make={() => textItems(t)}
+      make={() => textItems(text)}
       storeKey={`text:${id}`}
       xpPer={15}
       retryMistakes={false}
       onFinish={(r) => { if (r.pct >= 60) markDone(`text:${id}`); }}
-      resultExtra={(r) => (r.pct >= 60 ? <p className="ok-text">Текст засчитан ✓</p> : <p className="muted small">Перечитайте текст и попробуйте ещё раз.</p>)}
-      doneLabel="К текстам"
-      doneTo={`/texts?level=${t.level}`}
+      resultExtra={(r) => (r.pct >= 60 ? <p className="ok-text">{t('Текст засчитан ✓')}</p> : <p className="muted small">{t('Перечитайте текст и попробуйте ещё раз.')}</p>)}
+      doneLabel={t('К текстам')}
+      doneTo={`/texts?level=${text.level}`}
     />
   );
 }

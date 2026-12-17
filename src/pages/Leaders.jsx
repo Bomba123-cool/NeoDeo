@@ -9,8 +9,9 @@ import { PublicProfile } from '../components/PublicProfile.jsx';
 import { backend, accountsEnabled, humanError } from '../lib/backend.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ChallengeBoard } from './Challenge.jsx';
+import { t } from '../i18n/index.js';
 
-const TABS = [{ value: 'week', label: 'Неделя' }, { value: 'all', label: 'Всё время' }, { value: 'challenge', label: 'Вызов дня' }];
+const TABS = [{ value: 'week', label: t('Неделя') }, { value: 'all', label: t('Всё время') }, { value: 'challenge', label: t('Вызов дня') }];
 
 export default function Leaders() {
   const [params, setParams] = useSearchParams();
@@ -32,19 +33,19 @@ export default function Leaders() {
   if (!accountsEnabled) {
     return (
       <div>
-        <PageHeader title="Рейтинг" />
-        <Empty icon={<Trophy size={34} />} title="Рейтинг скоро появится" text="Сервер аккаунтов ещё не подключён. Ваш прогресс сохраняется на этом устройстве." />
+        <PageHeader title={t('Рейтинг')} />
+        <Empty icon={<Trophy size={34} />} title={t('Рейтинг скоро появится')} text={t('Сервер аккаунтов ещё не подключён. Ваш прогресс сохраняется на этом устройстве.')} />
       </div>
     );
   }
   return (
     <div>
-      <PageHeader title="Рейтинг" subtitle="Соревнуйтесь с другими учениками: опыт за неделю, за всё время и результаты вызова дня." />
-      <Segmented className="level-seg" label="Период" value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} options={TABS} />
+      <PageHeader title={t('Рейтинг')} subtitle={t('Соревнуйтесь с другими учениками: опыт за неделю, за всё время и результаты вызова дня.')} />
+      <Segmented className="level-seg" label={t('Период')} value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} options={TABS} />
       {!user && (
         <div className="card cta-inline">
-          <span>Создайте бесплатный аккаунт, чтобы попасть в рейтинг.</span>
-          <Link to="/auth?mode=register" className="btn btn-primary btn-sm">Создать</Link>
+          <span>{t('Создайте бесплатный аккаунт, чтобы попасть в рейтинг.')}</span>
+          <Link to="/auth?mode=register" className="btn btn-primary btn-sm">{t('Создать')}</Link>
         </div>
       )}
       <AnimatePresence mode="wait">
@@ -52,7 +53,7 @@ export default function Leaders() {
           {err ? <p className="muted">{err}</p>
             : !data ? <Spinner />
               : tab === 'challenge' ? <ChallengeBoard board={data} onOpen={setOpen} />
-                : !data.rows.length ? <Empty title="Пока пусто" text="Здесь появятся ученики, набравшие опыт." />
+                : !data.rows.length ? <Empty title={t('Пока пусто')} text={t('Здесь появятся ученики, набравшие опыт.')} />
                   : (
                     <>
                       <div className="podium">
@@ -76,7 +77,7 @@ export default function Leaders() {
                           </button>
                         ))}
                         {data.me && data.me.rank > 50 && (
-                          <div className="board-row me"><span className="rank">{data.me.rank}</span><span className="board-name">Вы</span><span className="board-val">{data.me.xp} XP</span></div>
+                          <div className="board-row me"><span className="rank">{data.me.rank}</span><span className="board-name">{t('Вы')}</span><span className="board-val">{data.me.xp} XP</span></div>
                         )}
                       </div>
                     </>

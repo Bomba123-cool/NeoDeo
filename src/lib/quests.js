@@ -4,26 +4,27 @@ import {
   getState, dayStats, todayXP, addXP, claimOnce, isClaimed, bumpStat, currentStreak, knownCount, setQuests, useStore,
 } from './store.js';
 import { seeded, today, addDays } from './utils.js';
+import { t } from '../i18n/index.js';
 
 /* ---------- Задания дня ---------- */
 // Каждый день — одно лёгкое, одно среднее и одно трудное задание.
 // need — когда задание вообще выполнимо (например, повторять можно только выученные слова).
 export const QUESTS = [
-  { id: 'ex2', tier: 0, stat: 'exercises', n: 2, icon: '📘', text: 'Пройдите 2 упражнения' },
-  { id: 'ans20', tier: 0, stat: 'answers', n: 20, icon: '✍️', text: 'Ответьте на 20 заданий' },
-  { id: 'xp30', tier: 0, stat: 'xp', n: 30, icon: '✨', text: 'Наберите 30 XP' },
-  { id: 'rev5', tier: 0, stat: 'reviews', n: 5, icon: '🔁', text: 'Повторите 5 слов', need: (s) => knownCount(s) >= 10 },
+  { id: 'ex2', tier: 0, stat: 'exercises', n: 2, icon: '📘', text: t('Пройдите 2 упражнения') },
+  { id: 'ans20', tier: 0, stat: 'answers', n: 20, icon: '✍️', text: t('Ответьте на 20 заданий') },
+  { id: 'xp30', tier: 0, stat: 'xp', n: 30, icon: '✨', text: t('Наберите 30 XP') },
+  { id: 'rev5', tier: 0, stat: 'reviews', n: 5, icon: '🔁', text: t('Повторите 5 слов'), need: (s) => knownCount(s) >= 10 },
 
-  { id: 'cor25', tier: 1, stat: 'correct', n: 25, icon: '✅', text: 'Дайте 25 правильных ответов' },
-  { id: 'new5', tier: 1, stat: 'words', n: 5, icon: '🆕', text: 'Выучите 5 новых слов' },
-  { id: 'combo5', tier: 1, stat: 'combo', n: 5, icon: '⚡', text: 'Ответьте верно 5 раз подряд' },
-  { id: 'rev15', tier: 1, stat: 'reviews', n: 15, icon: '🔁', text: 'Повторите 15 слов', need: (s) => knownCount(s) >= 25 },
+  { id: 'cor25', tier: 1, stat: 'correct', n: 25, icon: '✅', text: t('Дайте 25 правильных ответов') },
+  { id: 'new5', tier: 1, stat: 'words', n: 5, icon: '🆕', text: t('Выучите 5 новых слов') },
+  { id: 'combo5', tier: 1, stat: 'combo', n: 5, icon: '⚡', text: t('Ответьте верно 5 раз подряд') },
+  { id: 'rev15', tier: 1, stat: 'reviews', n: 15, icon: '🔁', text: t('Повторите 15 слов'), need: (s) => knownCount(s) >= 25 },
 
-  { id: 'perfect', tier: 2, stat: 'perfect', n: 1, icon: '💯', text: 'Пройдите упражнение без ошибок' },
-  { id: 'combo10', tier: 2, stat: 'combo', n: 10, icon: '🔥', text: 'Ответьте верно 10 раз подряд' },
-  { id: 'ex4', tier: 2, stat: 'exercises', n: 4, icon: '🏋️', text: 'Пройдите 4 упражнения' },
-  { id: 'xp100', tier: 2, stat: 'xp', n: 100, icon: '💎', text: 'Наберите 100 XP за день' },
-  { id: 'duel', tier: 2, stat: 'duels', n: 1, icon: '⚔️', text: 'Сыграйте дуэль с другом', need: (s) => (s.stats.friends || 0) > 0 },
+  { id: 'perfect', tier: 2, stat: 'perfect', n: 1, icon: '💯', text: t('Пройдите упражнение без ошибок') },
+  { id: 'combo10', tier: 2, stat: 'combo', n: 10, icon: '🔥', text: t('Ответьте верно 10 раз подряд') },
+  { id: 'ex4', tier: 2, stat: 'exercises', n: 4, icon: '🏋️', text: t('Пройдите 4 упражнения') },
+  { id: 'xp100', tier: 2, stat: 'xp', n: 100, icon: '💎', text: t('Наберите 100 XP за день') },
+  { id: 'duel', tier: 2, stat: 'duels', n: 1, icon: '⚔️', text: t('Сыграйте дуэль с другом'), need: (s) => (s.stats.friends || 0) > 0 },
 ];
 const BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 export const REWARD = [10, 15, 25];

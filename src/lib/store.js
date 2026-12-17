@@ -4,7 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { today, addDays, shuffle, debounce, userTimezone } from './utils.js';
 import { newCard, review } from './srs.js';
 import { WORD, GRAMMAR, TEXTS, knownWordId } from '../data/index.js';
-import { LANG, saveLang } from '../data/course.js';
+import { LANG, saveLang, COURSES_FOR } from '../data/course.js';
+import { UI, UI_LANGS, saveUi } from '../i18n/index.js';
 import { levelStart } from './levels.js';
 
 const KEY = 'neodeo:v3';
@@ -24,6 +25,8 @@ export const DEFAULT_SETTINGS = {
   rate: 0.9,            // скорость речи
   voice: '',
   sessionLen: 8,        // заданий в упражнении
+  ui: '',               // язык интерфейса, выбранный явно (ru | uk | en); хранится и в профиле на сервере
+  uiAt: 0,              // когда выбран — при входе с другого устройства побеждает более новый выбор
 };
 
 export const DEFAULT_PROFILE = {
@@ -270,6 +273,19 @@ export function switchLanguage(lang, hash = '#/') {
   window.location.reload();
 }
 export const otherCourses = (s = state) => s.courses || {};
+
+// Смена языка интерфейса (объяснений): запоминаем на устройстве и в профиле, перезагружаем страницу.
+// С английского учат только нидерландский — английский курс тогда переключается на нидерландский.
+export function switchUi(lang, hash) {
+  if (!UI_LANGS[lang]) return;
+  setState((s) => ({ ...s, settings: { ...s.settings, ui: lang, uiAt: Date.now() } }), { silent: true });
+  persist.flush();
+  saveUi(lang);
+  if (!COURSES_FOR[lang].includes(LANG)) saveLang(COURSES_FOR[lang][0]);
+  if (lang === UI) return;
+  if (hash) window.location.hash = hash;
+  window.location.reload();
+}
 
 /* ---------- Незаконченное: отложенные и брошенные на середине упражнения ---------- */
 const LATER_MAX = 30;       // записей

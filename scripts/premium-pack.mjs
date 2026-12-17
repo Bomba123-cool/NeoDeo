@@ -1,4 +1,6 @@
-// Готовит платную часть курса (NeoDeo Plus) для загрузки на сервер.
+// Готовит платную часть курса (NeoDeo Plus) для загрузки на сервер — для каждого курса
+// и языка объяснений: nl, en (с русского), nl-uk, en-uk, nl-en (см. src/data/localize.js).
+// Пакеты nl-uk, en-uk, nl-en требуют миграции 0006_ui_languages.sql.
 // Запуск: npm run premium:pack — создаёт .premium/upload.sql (папка не попадает в git).
 // Загрузка в базу (нужен вход в Supabase CLI):
 //   npx supabase@3.5.0 db query --remote=<ref> --yes -f .premium/upload.sql
@@ -6,12 +8,14 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { COURSE_KEYS } from '../src/data/localize.js';
 
 const out = fileURLToPath(new URL('../.premium/', import.meta.url));
 const TAG = '$neodeo_pack$';
 const rows = [];
-for (const lang of ['nl', 'en']) {
-  const { pack } = await import(`./lib/virtual-course.mjs?lang=${lang}`);
+for (const lang of COURSE_KEYS) {
+  const { pack, missing } = await import(`./lib/virtual-course.mjs?lang=${lang}`);
+  if (missing.size) throw new Error(`${lang}: нет перевода у ${missing.size} строк — сначала npm run test:content`);
   const json = JSON.stringify(pack);
   if (json.includes(TAG)) throw new Error('В уроках встретилась служебная строка $neodeo_pack$');
   const version = createHash('sha256').update(json).digest('hex').slice(0, 16);

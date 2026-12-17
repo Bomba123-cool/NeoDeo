@@ -10,14 +10,15 @@ import { cx, pl } from '../lib/utils.js';
 import { LANG } from '../data/course.js';
 import { usePlus, PlusBanner, LockedTopicCard, LockedRow, LockedTextCard, PLUS_NAME } from '../components/Plus.jsx';
 import { Spinner } from '../components/ui.jsx';
+import { t } from '../i18n/index.js';
 
 export const LEVEL_MODES = [
-  { id: 'build', icon: Shuffle, title: 'Составь предложение', desc: 'Соберите фразу из слов' },
-  { id: 'gap', icon: Puzzle, title: 'Пропуски', desc: 'Выберите нужное слово' },
-  { id: 'listen', icon: Headphones, title: 'Аудирование', desc: 'Поймите фразу на слух' },
-  { id: 'dictation', icon: PenLine, title: 'Диктант', desc: 'Запишите услышанное' },
-  { id: 'translate', icon: Languages, title: 'Перевод', desc: 'Переведите с русского' },
-  { id: 'speak', icon: Mic, title: 'Речь', desc: 'Произнесите вслух' },
+  { id: 'build', icon: Shuffle, title: t('Составь предложение'), desc: t('Соберите фразу из слов') },
+  { id: 'gap', icon: Puzzle, title: t('Пропуски'), desc: t('Выберите нужное слово') },
+  { id: 'listen', icon: Headphones, title: t('Аудирование'), desc: t('Поймите фразу на слух') },
+  { id: 'dictation', icon: PenLine, title: t('Диктант'), desc: t('Запишите услышанное') },
+  { id: 'translate', icon: Languages, title: t('Перевод'), desc: t('Переведите с русского') },
+  { id: 'speak', icon: Mic, title: t('Речь'), desc: t('Произнесите вслух') },
 ];
 
 export default function Learn() {
@@ -30,10 +31,10 @@ export default function Learn() {
   const lockedTexts = !open ? CATALOG.texts.filter((t) => t.level === level) : [];
   return (
     <div>
-      <PageHeader title="Курс" subtitle="Четыре уровня по европейской шкале: от первых слов до свободного общения." />
+      <PageHeader title={t('Курс')} subtitle={t('Четыре уровня по европейской шкале: от первых слов до свободного общения.')} />
       <Segmented
         className="level-seg"
-        label="Уровень"
+        label={t('Уровень')}
         value={level}
         onChange={(v) => setParams({ level: v }, { replace: true })}
         options={LEVELS.map((l) => ({ value: l.id, label: open || isFreeLevel(l.id) ? l.id : `${l.id} 🔒` }))}
@@ -48,11 +49,11 @@ export default function Learn() {
             </div>
           </div>
 
-          {locked ? (waiting ? <Spinner label="Загружаем уроки NeoDeo Plus…" /> : <LockedLevel level={level} />) : (<>
-          <h3 className="section-title">Словарь</h3>
+          {locked ? (waiting ? <Spinner label={t('Загружаем уроки NeoDeo Plus…')} /> : <LockedLevel level={level} />) : (<>
+          <h3 className="section-title">{t('Словарь')}</h3>
           <div className="topic-grid">{topicsOf(level).map((t) => <TopicCard key={t.id} t={t} s={s} />)}</div>
 
-          <h3 className="section-title">Грамматика</h3>
+          <h3 className="section-title">{t('Грамматика')}</h3>
           <div className="list">
             {grammarOf(level).map((g, i) => (
               <Link key={g.id} to={`/grammar/${g.id}`} className="list-row">
@@ -63,29 +64,29 @@ export default function Learn() {
             ))}
           </div>
 
-          <h3 className="section-title">Тексты и диалоги</h3>
-          {lockedTexts.length > 0 && <PlusBanner title={`Тексты и диалоги — в ${PLUS_NAME}`} text="Читайте с переводом каждого слова и проверяйте понимание." />}
+          <h3 className="section-title">{t('Тексты и диалоги')}</h3>
+          {lockedTexts.length > 0 && <PlusBanner title={t('Тексты и диалоги — в {plus}', { plus: PLUS_NAME })} text={t('Читайте с переводом каждого слова и проверяйте понимание.')} />}
           <div className="text-grid">
             {lockedTexts.map((t) => <LockedTextCard key={t.id} t={t} />)}
-            {textsOf(level).map((t) => (
-              <Link key={t.id} to={`/texts/${t.id}`} className={cx('text-card', s.done[`text:${t.id}`] && 'done')}>
-                <span className="text-emoji">{t.icon}</span>
-                <b>{t.title}</b>
-                <span className="muted small" lang={LANG}>{t.nl}</span>
-                <span className="tag">{t.kind === 'dialog' ? 'Диалог' : 'Текст'}{s.done[`text:${t.id}`] ? ' · прочитан' : ''}</span>
+            {textsOf(level).map((tx) => (
+              <Link key={tx.id} to={`/texts/${tx.id}`} className={cx('text-card', s.done[`text:${tx.id}`] && 'done')}>
+                <span className="text-emoji">{tx.icon}</span>
+                <b>{tx.title}</b>
+                <span className="muted small" lang={LANG}>{tx.nl}</span>
+                <span className="tag">{tx.kind === 'dialog' ? t('Диалог') : t('Текст')}{s.done[`text:${tx.id}`] ? ` · ${t('прочитан')}` : ''}</span>
               </Link>
             ))}
           </div>
 
-          <h3 className="section-title">Практика уровня</h3>
-          <p className="muted small">{SENTENCES[level].length} предложений и {GAPS[level].length} заданий с пропусками — задания не повторяются, пока вы не пройдёте все.</p>
+          <h3 className="section-title">{t('Практика уровня')}</h3>
+          <p className="muted small">{t('{sentences} и {gaps} с пропусками — задания не повторяются, пока вы не пройдёте все.', { sentences: pl(SENTENCES[level].length, 'предложение', 'предложения', 'предложений'), gaps: pl(GAPS[level].length, 'задание', 'задания', 'заданий') })}</p>
           <div className="mode-grid">
             {LEVEL_MODES.map(({ id, icon: Icon, title, desc }) => (
               <Link key={id} to={`/practice/${level}/${id}`} className="mode-card">
                 <span className="mode-icon"><Icon size={22} /></span>
                 <b>{title}</b>
                 <span className="muted small">{desc}</span>
-                {s.best[`${level}:${id}`] != null && <span className="best">Лучший: {s.best[`${level}:${id}`]}%</span>}
+                {s.best[`${level}:${id}`] != null && <span className="best">{t('Лучший: {best}%', { best: s.best[`${level}:${id}`] })}</span>}
               </Link>
             ))}
           </div>
@@ -105,14 +106,14 @@ function LockedLevel({ level }) {
   return (
     <>
       <PlusBanner
-        title={`Уровень ${level} — в ${PLUS_NAME}`}
-        text={`${pl(topics.length, 'тема', 'темы', 'тем')} и ${pl(words, 'слово', 'слова', 'слов')}, ${pl(grammar.length, 'урок', 'урока', 'уроков')} грамматики, ${pl(texts.length, 'текст', 'текста', 'текстов')} и ${pl(CATALOG.sentences[level] || 0, 'предложение', 'предложения', 'предложений')} для практики.`}
+        title={t('Уровень {level} — в {plus}', { level, plus: PLUS_NAME })}
+        text={t('{topics} и {words}, {lessons} грамматики, {texts} и {sentences} для практики.', { topics: pl(topics.length, 'тема', 'темы', 'тем'), words: pl(words, 'слово', 'слова', 'слов'), lessons: pl(grammar.length, 'урок', 'урока', 'уроков'), texts: pl(texts.length, 'текст', 'текста', 'текстов'), sentences: pl(CATALOG.sentences[level] || 0, 'предложение', 'предложения', 'предложений') })}
       />
-      <h3 className="section-title">Словарь</h3>
+      <h3 className="section-title">{t('Словарь')}</h3>
       <div className="topic-grid">{topics.map((t) => <LockedTopicCard key={t.id} t={t} />)}</div>
-      <h3 className="section-title">Грамматика</h3>
+      <h3 className="section-title">{t('Грамматика')}</h3>
       <div className="list">{grammar.map((g) => <LockedRow key={g.id} title={g.title} sub={g.summary} />)}</div>
-      <h3 className="section-title">Тексты и диалоги</h3>
+      <h3 className="section-title">{t('Тексты и диалоги')}</h3>
       <div className="text-grid">{texts.map((t) => <LockedTextCard key={t.id} t={t} />)}</div>
     </>
   );

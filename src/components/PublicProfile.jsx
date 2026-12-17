@@ -9,9 +9,9 @@ import { plural } from '../lib/utils.js';
 import { playerLevel } from '../lib/levels.js';
 import { seenText } from '../lib/social.js';
 import { useAuth } from '../lib/auth.jsx';
+import { t, UI_LANG } from '../i18n/index.js';
 
-const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-const fmtDate = (d) => { const [y, m, day] = String(d).split('-').map(Number); return `${day} ${MONTHS[m - 1]} ${y}`; };
+const fmtDate = (d) => { const [y, m, day] = String(d).split('-').map(Number); return new Date(y, m - 1, day).toLocaleDateString(UI_LANG.locale, { day: 'numeric', month: 'long', year: 'numeric' }); };
 
 export function PublicProfile({ username, onClose }) {
   const [data, setData] = useState(undefined);
@@ -39,7 +39,7 @@ export function PublicProfile({ username, onClose }) {
     <Modal open={!!username} onClose={onClose} title={data?.username || username || ''}>
       {err ? <p className="muted">{err}</p>
         : data === undefined ? <Spinner />
-          : data === null ? <p className="muted">Профиль не найден.</p>
+          : data === null ? <p className="muted">{t('Профиль не найден.')}</p>
             : (
               <div className="pp">
                 <div className="pp-head">
@@ -47,32 +47,32 @@ export function PublicProfile({ username, onClose }) {
                   <div>
                     <div className="row gap-s wrap">
                       <LevelBadge level={data.level || 'A1'} />
-                      <span className="tag">Ур. {playerLevel(data.xp).level} · {playerLevel(data.xp).title}</span>
+                      <span className="tag">{t('Ур. {n} · {title}', { n: playerLevel(data.xp).level, title: playerLevel(data.xp).title })}</span>
                     </div>
-                    <p className="muted small mt-s">С нами с {fmtDate(data.joined)}</p>
+                    <p className="muted small mt-s">{t('С нами с {date}', { date: fmtDate(data.joined) })}</p>
                     {data.relation === 'friends' && data.online != null && <p className={data.online ? 'small c-ok' : 'small muted'}>{seenText(data.online, data.last_seen)}</p>}
                   </div>
                 </div>
                 {user && data.relation !== 'self' && (
                   <div className="pp-friend">
-                    {data.relation === 'friends' ? <span className="tag tag-ok"><Check size={14} /> Вы друзья</span>
-                      : data.relation === 'sent' ? <span className="tag"><Clock size={14} /> Заявка отправлена</span>
+                    {data.relation === 'friends' ? <span className="tag tag-ok"><Check size={14} /> {t('Вы друзья')}</span>
+                      : data.relation === 'sent' ? <span className="tag"><Clock size={14} /> {t('Заявка отправлена')}</span>
                         : (
                           <button type="button" className="btn btn-primary btn-sm" onClick={addFriend} disabled={sending}>
-                            <UserPlus size={15} /> {data.relation === 'incoming' ? 'Принять заявку' : 'Добавить в друзья'}
+                            <UserPlus size={15} /> {data.relation === 'incoming' ? t('Принять заявку') : t('Добавить в друзья')}
                           </button>
                         )}
                   </div>
                 )}
                 <div className="pp-stats">
                   <div><Sparkles size={16} className="c-xp" /><b>{data.xp}</b><span>XP</span></div>
-                  <div><Flame size={16} className="c-streak" /><b>{data.streak}</b><span>{plural(data.streak, 'день', 'дня', 'дней')} подряд</span></div>
+                  <div><Flame size={16} className="c-streak" /><b>{data.streak}</b><span>{t('{days} подряд', { days: plural(data.streak, 'день', 'дня', 'дней') })}</span></div>
                   <div><BookOpen size={16} className="c-accent" /><b>{data.words}</b><span>{plural(data.words, 'слово', 'слова', 'слов')}</span></div>
-                  <div><Trophy size={16} className="c-ok" /><b>{data.rank ? `#${data.rank}` : '—'}</b><span>в рейтинге</span></div>
+                  <div><Trophy size={16} className="c-ok" /><b>{data.rank ? `#${data.rank}` : '—'}</b><span>{t('в рейтинге')}</span></div>
                 </div>
                 {ach.length > 0 && (
                   <>
-                    <h4 className="pp-sub">Достижения · {ach.length}</h4>
+                    <h4 className="pp-sub">{t('Достижения · {n}', { n: ach.length })}</h4>
                     <div className="pp-ach">{ach.map((a) => <span key={a.id} className="tag" title={a.desc}>{a.icon} {a.title}</span>)}</div>
                   </>
                 )}

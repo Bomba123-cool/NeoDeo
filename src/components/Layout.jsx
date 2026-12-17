@@ -20,24 +20,26 @@ import { cx } from '../lib/utils.js';
 import { startPresence, stopPresence, useSocialCounts, socialTotal } from '../lib/social.js';
 import { NewBadge, markSeen } from './NewBadge.jsx';
 import { usePremium } from '../lib/premium.js';
+import { UiLangMenu } from './UiLang.jsx';
+import { t } from '../i18n/index.js';
 
 // Открыл раздел — метка «Новое» пропадает
 const SEEN_BY_PATH = { '/friends': 'friends', '/unfinished': 'unfinished', '/profile': 'levels', '/premium': 'plus' };
 
 const NAV = [
-  { to: '/', label: 'Главная', icon: House, end: true, badge: 'rewards' },
-  { to: '/learn', label: 'Курс', icon: BookOpen },
-  { to: '/review', label: 'Повторение', icon: Repeat2, badge: 'due' },
-  { to: '/unfinished', label: 'Незаконченное', icon: Hourglass, badge: 'later', isNew: 'unfinished' },
-  { to: '/grammar', label: 'Грамматика', icon: Puzzle },
-  { to: '/texts', label: 'Тексты', icon: BookText },
-  ...(COURSE.music ? [{ to: '/music', label: 'Музыка', icon: Music }] : []),
-  { to: '/friends', label: 'Вызов друзьям', short: 'Друзья', icon: Swords, badge: 'social', isNew: 'friends' },
-  { to: '/challenge', label: 'Вызов дня', icon: Target },
-  { to: '/leaders', label: 'Рейтинг', icon: Trophy },
+  { to: '/', label: t('Главная'), icon: House, end: true, badge: 'rewards' },
+  { to: '/learn', label: t('Курс'), icon: BookOpen },
+  { to: '/review', label: t('Повторение'), icon: Repeat2, badge: 'due' },
+  { to: '/unfinished', label: t('Незаконченное'), icon: Hourglass, badge: 'later', isNew: 'unfinished' },
+  { to: '/grammar', label: t('Грамматика'), icon: Puzzle },
+  { to: '/texts', label: t('Тексты'), icon: BookText },
+  ...(COURSE.music ? [{ to: '/music', label: t('Музыка'), icon: Music }] : []),
+  { to: '/friends', label: t('Вызов друзьям'), short: t('Друзья'), icon: Swords, badge: 'social', isNew: 'friends' },
+  { to: '/challenge', label: t('Вызов дня'), icon: Target },
+  { to: '/leaders', label: t('Рейтинг'), icon: Trophy },
   { to: '/premium', label: 'NeoDeo Plus', icon: Crown, badge: 'plus', isNew: 'plus' },
 ];
-const TABS = [NAV[0], NAV[1], NAV[2], NAV.find((n) => n.to === '/friends'), { to: '/profile', label: 'Профиль', icon: CircleUser }];
+const TABS = [NAV[0], NAV[1], NAV[2], NAV.find((n) => n.to === '/friends'), { to: '/profile', label: t('Профиль'), icon: CircleUser }];
 
 // Переключатель изучаемого языка
 function LangSwitch({ compact }) {
@@ -52,7 +54,7 @@ function LangSwitch({ compact }) {
   }, [open]);
   return (
     <div className={cx('lang-switch', compact && 'compact')}>
-      <button type="button" className="lang-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Изучаемый язык">
+      <button type="button" className="lang-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={t('Изучаемый язык')}>
         <span className="lang-flag" aria-hidden="true">{COURSE.flag}</span>
         {!compact && <span>{COURSE.name}</span>}
         <ChevronDown size={15} />
@@ -191,7 +193,7 @@ function AnimatedOutlet() {
 
 function Logo() {
   return (
-    <Link to="/" className="logo" aria-label="NeoDeo — на главную">
+    <Link to="/" className="logo" aria-label={t('NeoDeo — на главную')}>
       <span className="logo-mark">N</span>
       <span className="logo-text">Neo<b>Deo</b></span>
     </Link>
@@ -205,8 +207,8 @@ function Stats() {
   const xp = useStore((s) => s.xp);
   return (
     <div className="mini-stats">
-      <span className={cx('chip chip-streak', streak > 0 && 'lit')} title="Дней подряд"><Flame size={15} />{streak}</span>
-      <span className="chip chip-xp" title="Опыт"><Sparkles size={15} />{xp}</span>
+      <span className={cx('chip chip-streak', streak > 0 && 'lit')} title={t('Дней подряд')}><Flame size={15} />{streak}</span>
+      <span className="chip chip-xp" title={t('Опыт')}><Sparkles size={15} />{xp}</span>
     </div>
   );
 }
@@ -233,8 +235,8 @@ export function MainLayout() {
     <div className="app">
       <aside className="sidebar">
         <Logo />
-        <LangSwitch />
-        <nav className="side-nav" aria-label="Основное меню">
+        <div className="lang-row"><LangSwitch /><UiLangMenu compact /></div>
+        <nav className="side-nav" aria-label={t('Основное меню')}>
           {NAV.map(({ to, label, icon: Icon, end, badge, isNew }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('side-link', isActive && 'active')}>
               <Icon size={19} strokeWidth={2} />
@@ -243,7 +245,7 @@ export function MainLayout() {
               {badge === 'due' && due > 0 && <span className="badge">{due > 99 ? '99+' : due}</span>}
               {badge === 'later' && unfinished > 0 && <span className="badge badge-soft">{unfinished}</span>}
               {badge === 'social' && social > 0 && <span className="badge badge-hot">{social}</span>}
-              {badge === 'rewards' && rewards > 0 && <span className="badge badge-gift" title="Награды ждут на главной">🎁 {rewards}</span>}
+              {badge === 'rewards' && rewards > 0 && <span className="badge badge-gift" title={t('Награды ждут на главной')}>🎁 {rewards}</span>}
               {badge === 'plus' && plus && <span className="badge badge-soft">✓</span>}
             </NavLink>
           ))}
@@ -252,10 +254,10 @@ export function MainLayout() {
           <Stats />
           <NavLink to="/profile" className={({ isActive }) => cx('side-user', isActive && 'active')}>
             {user && name ? <Avatar name={name} avatar={profile?.avatar} xp={myXp} /> : <span className="avatar avatar-guest"><CircleUser size={18} /></span>}
-            <span className="side-user-name">{user && name ? name : 'Гость'}<small>{user ? 'Профиль' : 'Войти или создать аккаунт'}</small></span>
+            <span className="side-user-name">{user && name ? name : t('Гость')}<small>{user ? t('Профиль') : t('Войти или создать аккаунт')}</small></span>
           </NavLink>
           <NavLink to="/settings" className={({ isActive }) => cx('side-link', isActive && 'active')}>
-            <Settings size={19} /><span>Настройки</span>
+            <Settings size={19} /><span>{t('Настройки')}</span>
           </NavLink>
         </div>
       </aside>
@@ -263,15 +265,16 @@ export function MainLayout() {
       <header className="topbar">
         <Logo />
         <LangSwitch compact />
+        <UiLangMenu compact />
         <Stats />
-        <Link to="/settings" className="icon-btn icon-btn-sm" aria-label="Настройки"><Settings size={18} /></Link>
+        <Link to="/settings" className="icon-btn icon-btn-sm" aria-label={t('Настройки')}><Settings size={18} /></Link>
       </header>
 
       <main className="main" id="main">
         <AnimatedOutlet />
       </main>
 
-      <nav className="tabbar" aria-label="Нижнее меню">
+      <nav className="tabbar" aria-label={t('Нижнее меню')}>
         {TABS.map(({ to, label, short, icon: Icon, end, badge, isNew }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('tab', isActive && 'active')}>
             <span className="tab-icon">
@@ -281,7 +284,7 @@ export function MainLayout() {
               {badge === 'rewards' && rewards > 0 && <span className="badge badge-dot badge-gift">{rewards}</span>}
               {isNew && !(badge === 'social' && social > 0) && <NewBadge id={isNew} dot />}
             </span>
-            <span className="tab-label">{to === '/profile' && !user ? 'Войти' : short || label}</span>
+            <span className="tab-label">{to === '/profile' && !user ? t('Войти') : short || label}</span>
           </NavLink>
         ))}
       </nav>

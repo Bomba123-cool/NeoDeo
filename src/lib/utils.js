@@ -1,5 +1,9 @@
 // Общие утилиты без зависимостей от React
 import { COURSE } from '../data/course.js';
+import { t } from '../i18n/index.js';
+
+// Формы множественного числа зависят от языка интерфейса — см. i18n/index.js
+export { plural, pl } from '../i18n/index.js';
 
 export function shuffle(arr, rnd = Math.random) {
   const a = arr.slice();
@@ -14,13 +18,6 @@ export const sample = (arr, n, rnd) => shuffle(arr, rnd).slice(0, n);
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function plural(n, one, few, many) {
-  const m10 = n % 10, m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-}
-export const pl = (n, one, few, many) => `${n} ${plural(n, one, few, many)}`;
 
 // Даты в формате YYYY-MM-DD
 export const ymd = (d = new Date()) =>
@@ -115,7 +112,7 @@ export const stripArticle = (nl) => nl.replace(/^(de|het|een)\s+/i, '');
 
 export const greeting = (h = new Date().getHours()) => {
   const [night, morning, day, evening] = COURSE.greeting;
-  return h < 5 ? [night, 'Доброй ночи'] : h < 12 ? [morning, 'Доброе утро'] : h < 18 ? [day, 'Добрый день'] : [evening, 'Добрый вечер'];
+  return h < 5 ? [night, t('Доброй ночи')] : h < 12 ? [morning, t('Доброе утро')] : h < 18 ? [day, t('Добрый день')] : [evening, t('Добрый вечер')];
 };
 
 export function debounce(fn, ms) {

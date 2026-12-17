@@ -10,6 +10,7 @@ import { Session } from '../exercises/Session.jsx';
 import { grammarItems } from '../exercises/generators.js';
 import { cx, pl } from '../lib/utils.js';
 import { LANG } from '../data/course.js';
+import { t } from '../i18n/index.js';
 
 export function GrammarList() {
   const [params, setParams] = useSearchParams();
@@ -21,9 +22,9 @@ export function GrammarList() {
   const locked = open ? [] : CATALOG.grammar.filter((g) => g.level === level);
   return (
     <div>
-      <PageHeader title="Грамматика" subtitle={`Короткие понятные объяснения на русском и упражнения после каждого урока. Пройдено ${total} из ${GRAMMAR.length + (open ? 0 : CATALOG.grammar.length)}.`} />
-      <Segmented className="level-seg" label="Уровень" value={level} onChange={(v) => setParams({ level: v }, { replace: true })} options={LEVELS.map((l) => ({ value: l.id, label: open || isFreeLevel(l.id) ? l.id : `${l.id} 🔒` }))} />
-      {locked.length > 0 && !waiting && <PlusBanner title={`Грамматика ${level} — в ${PLUS_NAME}`} text={`${pl(locked.length, 'урок', 'урока', 'уроков')} с объяснениями на русском и упражнениями.`} />}
+      <PageHeader title={t('Грамматика')} subtitle={t('Короткие понятные объяснения на русском и упражнения после каждого урока. Пройдено {done} из {total}.', { done: total, total: GRAMMAR.length + (open ? 0 : CATALOG.grammar.length) })} />
+      <Segmented className="level-seg" label={t('Уровень')} value={level} onChange={(v) => setParams({ level: v }, { replace: true })} options={LEVELS.map((l) => ({ value: l.id, label: open || isFreeLevel(l.id) ? l.id : `${l.id} 🔒` }))} />
+      {locked.length > 0 && !waiting && <PlusBanner title={t('Грамматика {level} — в {plus}', { level, plus: PLUS_NAME })} text={t('{lessons} с объяснениями на русском и упражнениями.', { lessons: pl(locked.length, 'урок', 'урока', 'уроков') })} />}
       <motion.div key={level} className="list" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
         {grammarOf(level).map((g, i) => (
           <Link key={g.id} to={`/grammar/${g.id}`} className="list-row">
@@ -53,7 +54,7 @@ export function GrammarLesson() {
     <article className="lesson">
       <PageHeader
         back={`/grammar?level=${g.level}`}
-        eyebrow={<><LevelBadge level={g.level} /> Урок {pos + 1} из {list.length}</>}
+        eyebrow={<><LevelBadge level={g.level} /> {t('Урок {n} из {total}', { n: pos + 1, total: list.length })}</>}
         title={<><span className="title-emoji">{g.icon}</span> {g.title}</>}
         subtitle={g.summary}
       />
@@ -85,10 +86,10 @@ export function GrammarLesson() {
 
       <div className="card practice-cta">
         <div>
-          <h3>{done ? 'Урок пройден' : 'Закрепите правило'}</h3>
-          <p className="muted small">{g.exercises.length} упражнений{best != null ? ` · лучший результат ${best}%` : ''}</p>
+          <h3>{done ? t('Урок пройден') : t('Закрепите правило')}</h3>
+          <p className="muted small">{pl(g.exercises.length, 'упражнение', 'упражнения', 'упражнений')}{best != null ? ` · ${t('лучший результат {best}%', { best })}` : ''}</p>
         </div>
-        <Link to={`/grammar/${g.id}/practice`} className="btn btn-primary btn-lg">{done ? 'Повторить' : 'Начать практику'} <ArrowRight size={18} /></Link>
+        <Link to={`/grammar/${g.id}/practice`} className="btn btn-primary btn-lg">{done ? t('Повторить') : t('Начать практику')} <ArrowRight size={18} /></Link>
       </div>
       <nav className="lesson-nav">
         {prev ? <Link to={`/grammar/${prev.id}`} className="btn btn-ghost"><ArrowLeft size={16} /> {prev.title}</Link> : <span />}
@@ -111,9 +112,9 @@ export function GrammarPractice() {
       xpPer={12}
       onFinish={(r) => { if (r.pct >= 60) markDone(`grammar:${id}`); }}
       resultExtra={(r) => (r.pct >= 60
-        ? <p className="ok-text">Урок засчитан ✓</p>
-        : <p className="muted small">Чтобы засчитать урок, нужно 60% правильных ответов. Перечитайте правило и попробуйте снова.</p>)}
-      doneLabel="К уроку"
+        ? <p className="ok-text">{t('Урок засчитан ✓')}</p>
+        : <p className="muted small">{t('Чтобы засчитать урок, нужно 60% правильных ответов. Перечитайте правило и попробуйте снова.')}</p>)}
+      doneLabel={t('К уроку')}
     />
   );
 }

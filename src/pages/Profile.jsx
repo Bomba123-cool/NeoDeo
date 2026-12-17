@@ -16,21 +16,22 @@ import { AvatarPicker } from '../components/AvatarPicker.jsx';
 import { addDays, today, cx, plural } from '../lib/utils.js';
 import { toast } from '../lib/toast.js';
 import { usePremium } from '../lib/premium.js';
+import { t } from '../i18n/index.js';
 
 function Heatmap({ daily, goal }) {
-  const t = today();
+  const now = today();
   const dow = (new Date().getDay() + 6) % 7;
-  const start = addDays(t, -(7 * 15 + dow));
-  const days = Array.from({ length: 7 * 16 }, (_, i) => addDays(start, i)).filter((d) => d <= t);
+  const start = addDays(now, -(7 * 15 + dow));
+  const days = Array.from({ length: 7 * 16 }, (_, i) => addDays(start, i)).filter((d) => d <= now);
   const lvl = (xp) => (!xp ? 0 : xp < goal * 0.5 ? 1 : xp < goal ? 2 : xp < goal * 2 ? 3 : 4);
   const active = days.filter((d) => daily[d]).length;
   return (
     <div className="card heat-card">
-      <div className="row between"><h3>Активность</h3><span className="muted small">{active} дн. за 16 недель</span></div>
-      <div className="heatmap" role="img" aria-label="Календарь занятий">
+      <div className="row between"><h3>{t('Активность')}</h3><span className="muted small">{t('{days} дн. за 16 недель', { days: active })}</span></div>
+      <div className="heatmap" role="img" aria-label={t('Календарь занятий')}>
         {days.map((d) => <span key={d} className={`hm l${lvl(daily[d])}`} title={`${d}: ${daily[d] || 0} XP`} />)}
       </div>
-      <div className="hm-legend muted small">Меньше <span className="hm l0" /><span className="hm l1" /><span className="hm l2" /><span className="hm l3" /><span className="hm l4" /> Больше</div>
+      <div className="hm-legend muted small">{t('Меньше')} <span className="hm l0" /><span className="hm l1" /><span className="hm l2" /><span className="hm l3" /><span className="hm l4" /> {t('Больше')}</div>
     </div>
   );
 }
@@ -43,24 +44,24 @@ function LevelCard({ xp, name, avatar }) {
       <div className="level-big-head">
         <span className="lvl-badge lvl-badge-lg">{lv.level}</span>
         <div className="grow">
-          <span className="eyebrow">Уровень профиля <NewBadge id="levels" /></span>
+          <span className="eyebrow">{t('Уровень профиля')} <NewBadge id="levels" /></span>
           <h3>{lv.title}</h3>
           <Bar value={lv.progress} />
-          <p className="muted small">{xp} XP · до {lv.level + 1}-го уровня ещё {lv.left} XP</p>
+          <p className="muted small">{t('{xp} XP · до {next}-го уровня ещё {left} XP', { xp, next: lv.level + 1, left: lv.left })}</p>
         </div>
       </div>
-      <h4 className="level-sub">Рамки для аватарки</h4>
+      <h4 className="level-sub">{t('Рамки для аватарки')}</h4>
       <div className="frames">
         {FRAMES.map((f) => (
           <FrameTile key={f.id} frame={f} unlocked={lv.level >= f.level}
-            preview={<Avatar name={name || 'Вы'} avatar={name ? avatar : null} size={48} xp={levelStart(f.level)} />} />
+            preview={<Avatar name={name || t('Вы')} avatar={name ? avatar : null} size={48} xp={levelStart(f.level)} />} />
         ))}
       </div>
-      <h4 className="level-sub">Звания</h4>
+      <h4 className="level-sub">{t('Звания')}</h4>
       <div className="titles">
-        {TITLES.map(([l, t]) => <span key={l} className={cx('tag title-tag', lv.level >= l ? 'on' : 'off')}>{t} <small>{l} ур.</small></span>)}
+        {TITLES.map(([l, title]) => <span key={l} className={cx('tag title-tag', lv.level >= l ? 'on' : 'off')}>{title} <small>{t('{level} ур.', { level: l })}</small></span>)}
       </div>
-      <p className="muted small">Рамку видят друзья и все в рейтинге. Опыт дают упражнения, повторение, задания дня, сундуки и победы в дуэлях.</p>
+      <p className="muted small">{t('Рамку видят друзья и все в рейтинге. Опыт дают упражнения, повторение, задания дня, сундуки и победы в дуэлях.')}</p>
     </motion.section>
   );
 }
@@ -78,26 +79,26 @@ export default function Profile() {
 
   const out = async () => {
     await signOut();
-    toast('Вы вышли из аккаунта');
+    toast(t('Вы вышли из аккаунта'));
     navigate('/');
   };
 
   return (
     <div>
-      <PageHeader title="Профиль" actions={<Link to="/settings" className="btn btn-secondary"><Settings size={16} /> Настройки</Link>} />
+      <PageHeader title={t('Профиль')} actions={<Link to="/settings" className="btn btn-secondary"><Settings size={16} /> {t('Настройки')}</Link>} />
       <motion.div className="card profile-head" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         {user && name ? (
-          <button type="button" className="avatar-edit" onClick={() => setPicker(true)} aria-label="Сменить аватарку" title="Сменить аватарку">
+          <button type="button" className="avatar-edit" onClick={() => setPicker(true)} aria-label={t('Сменить аватарку')} title={t('Сменить аватарку')}>
             <Avatar name={name} avatar={profile?.avatar} size={72} xp={s.xp} />
             <span className="avatar-edit-badge"><Camera size={14} /></span>
           </button>
         ) : <span className="avatar avatar-guest avatar-xl">?</span>}
         <div className="grow">
-          <h2>{user && name ? name : 'Гость'}</h2>
+          <h2>{user && name ? name : t('Гость')}</h2>
           {user ? (
-            <p className="muted small">{user.email} · <Link to="/premium" className={cx('plan', plus && 'plan-plus')}><Crown size={12} /> {plus ? 'NeoDeo Plus' : 'Бесплатный план'}</Link></p>
+            <p className="muted small">{user.email} · <Link to="/premium" className={cx('plan', plus && 'plan-plus')}><Crown size={12} /> {plus ? 'NeoDeo Plus' : t('Бесплатный план')}</Link></p>
           ) : (
-            <p className="muted small">Прогресс хранится только на этом устройстве.</p>
+            <p className="muted small">{t('Прогресс хранится только на этом устройстве.')}</p>
           )}
           <div className="row gap-s wrap mt-s">
             <LevelBadge level={s.profile.level || 'A1'} />
@@ -105,11 +106,11 @@ export default function Profile() {
           </div>
         </div>
         {user ? (
-          <button type="button" className="btn btn-ghost" onClick={out}><LogOut size={16} /> Выйти</button>
+          <button type="button" className="btn btn-ghost" onClick={out}><LogOut size={16} /> {t('Выйти')}</button>
         ) : accountsEnabled ? (
           <div className="col gap-s">
-            <Link to="/auth?mode=register" className="btn btn-primary"><UserPlus size={16} /> Создать аккаунт</Link>
-            <Link to="/auth?mode=login" className="btn btn-ghost"><LogIn size={16} /> Войти</Link>
+            <Link to="/auth?mode=register" className="btn btn-primary"><UserPlus size={16} /> {t('Создать аккаунт')}</Link>
+            <Link to="/auth?mode=login" className="btn btn-ghost"><LogIn size={16} /> {t('Войти')}</Link>
           </div>
         ) : null}
       </motion.div>
@@ -117,25 +118,25 @@ export default function Profile() {
       <LevelCard xp={s.xp} name={user && name ? name : null} avatar={profile?.avatar} />
 
       <div className="stat-grid">
-        <div className="card stat-big"><Flame className="c-streak" /><b>{streak}</b><span>{plural(streak, 'день', 'дня', 'дней')} подряд</span></div>
-        <div className="card stat-big"><Sparkles className="c-xp" /><b>{s.xp}</b><span>XP всего</span></div>
-        <div className="card stat-big"><BookOpen className="c-accent" /><b>{knownCount(s)}</b><span>{plural(knownCount(s), 'слово', 'слова', 'слов')} выучено</span></div>
-        <div className="card stat-big"><Target className="c-ok" /><b>{acc}%</b><span>точность ответов</span></div>
+        <div className="card stat-big"><Flame className="c-streak" /><b>{streak}</b><span>{t('{days} подряд', { days: plural(streak, 'день', 'дня', 'дней') })}</span></div>
+        <div className="card stat-big"><Sparkles className="c-xp" /><b>{s.xp}</b><span>{t('XP всего')}</span></div>
+        <div className="card stat-big"><BookOpen className="c-accent" /><b>{knownCount(s)}</b><span>{t('{words} выучено', { words: plural(knownCount(s), 'слово', 'слова', 'слов') })}</span></div>
+        <div className="card stat-big"><Target className="c-ok" /><b>{acc}%</b><span>{t('точность ответов')}</span></div>
       </div>
 
       <Heatmap daily={s.daily} goal={s.profile.dailyGoal} />
       {user && <AvatarPicker open={picker} onClose={() => setPicker(false)} />}
 
       <div className="card mini-progress">
-        <div><b>{GRAMMAR.filter((g) => s.done[`grammar:${g.id}`]).length}/{GRAMMAR.length + (packInstalled() ? 0 : CATALOG.grammar.length)}</b><span className="muted small">уроков грамматики</span></div>
-        <div><b>{TEXTS.filter((t) => s.done[`text:${t.id}`]).length}/{CATALOG.texts.length}</b><span className="muted small">текстов прочитано</span></div>
-        <div><b>{s.stats.exercises}</b><span className="muted small">упражнений</span></div>
-        <div><b>{s.stats.reviews}</b><span className="muted small">повторений</span></div>
-        <div><b>×{s.stats.maxCombo || 0}</b><span className="muted small">лучшее комбо</span></div>
-        <div><b>{s.stats.duelWins || 0}</b><span className="muted small">побед в дуэлях</span></div>
+        <div><b>{GRAMMAR.filter((g) => s.done[`grammar:${g.id}`]).length}/{GRAMMAR.length + (packInstalled() ? 0 : CATALOG.grammar.length)}</b><span className="muted small">{t('уроков грамматики')}</span></div>
+        <div><b>{TEXTS.filter((t) => s.done[`text:${t.id}`]).length}/{CATALOG.texts.length}</b><span className="muted small">{t('текстов прочитано')}</span></div>
+        <div><b>{s.stats.exercises}</b><span className="muted small">{t('упражнений')}</span></div>
+        <div><b>{s.stats.reviews}</b><span className="muted small">{t('повторений')}</span></div>
+        <div><b>×{s.stats.maxCombo || 0}</b><span className="muted small">{t('лучшее комбо')}</span></div>
+        <div><b>{s.stats.duelWins || 0}</b><span className="muted small">{t('побед в дуэлях')}</span></div>
       </div>
 
-      <h3 className="section-title">Достижения · {Object.keys(s.achievements).length} из {ACHIEVEMENTS.length}</h3>
+      <h3 className="section-title">{t('Достижения · {got} из {total}', { got: Object.keys(s.achievements).length, total: ACHIEVEMENTS.length })}</h3>
       <div className="ach-grid">
         {ACHIEVEMENTS.map((a, i) => {
           const on = !!s.achievements[a.id];
@@ -143,7 +144,7 @@ export default function Profile() {
             <motion.div key={a.id} className={cx('ach', on && 'on')} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.02 }} title={a.desc}>
               <span className="ach-icon">{a.icon}</span>
               <b>{a.title}</b>
-              <span className="muted small">{on ? `Получено ${s.achievements[a.id].split('-').reverse().join('.')}` : a.desc}</span>
+              <span className="muted small">{on ? t('Получено {date}', { date: s.achievements[a.id].split('-').reverse().join('.') }) : a.desc}</span>
             </motion.div>
           );
         })}

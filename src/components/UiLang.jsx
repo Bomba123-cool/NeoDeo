@@ -1,0 +1,61 @@
+// Выбор языка сайта (объяснений): русский, украинский, английский.
+// Названия языков пишутся на самих языках и не переводятся.
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Check, ChevronDown, Languages } from 'lucide-react';
+import { UI, UI_LANGS, UI_LANG, t } from '../i18n/index.js';
+import { switchUi } from '../lib/store.js';
+import { Segmented } from './ui.jsx';
+import { cx } from '../lib/utils.js';
+
+const LIST = Object.values(UI_LANGS);
+
+// Кнопки-переключатель (настройки, первый экран)
+export function UiLangChoice({ className, onPick }) {
+  return (
+    <Segmented
+      className={className}
+      label={t('Язык сайта')}
+      value={UI}
+      onChange={(v) => { onPick?.(v); switchUi(v, window.location.hash); }}
+      options={LIST.map((l) => ({ value: l.id, label: <><span aria-hidden="true">{l.flag}</span> <span lang={l.id}>{l.name}</span></> }))}
+    />
+  );
+}
+
+// Выпадающее меню в боковой и верхней панели
+export function UiLangMenu({ compact }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (!e.target.closest('.ui-lang')) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div className={cx('lang-switch ui-lang', compact && 'compact')}>
+      <button type="button" className="lang-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        title={t('Язык сайта')} aria-label={`${t('Язык сайта')}: ${UI_LANG.name}`}>
+        <Languages size={16} aria-hidden="true" />
+        <span>{compact ? UI_LANG.short : UI_LANG.name}</span>
+        <ChevronDown size={15} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div className="lang-menu" role="menu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }}>
+            <span className="lang-menu-title muted small">{t('Язык сайта')}</span>
+            {LIST.map((l) => (
+              <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === UI} lang={l.id} className={cx('lang-opt', l.id === UI && 'on')}
+                onClick={() => { setOpen(false); switchUi(l.id, window.location.hash); }}>
+                <span className="lang-flag" aria-hidden="true">{l.flag}</span>{l.name}
+                {l.id === UI && <Check size={15} />}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

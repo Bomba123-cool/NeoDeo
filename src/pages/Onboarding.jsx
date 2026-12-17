@@ -11,8 +11,10 @@ import { RegisterForm } from './Auth.jsx';
 import { Switch, LevelBadge } from '../components/ui.jsx';
 import { cx, userTimezone } from '../lib/utils.js';
 import { COURSE, COURSES, LANG, saveLang } from '../data/course.js';
+import { t } from '../i18n/index.js';
+import { UiLangChoice } from '../components/UiLang.jsx';
 
-const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const DAYS = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
 const HOURS = [7, 8, 9, 12, 13, 17, 18, 19, 20, 21, 22];
 
 export default function Onboarding() {
@@ -47,11 +49,11 @@ export default function Onboarding() {
   return (
     <div className="onb">
       <div className="onb-top">
-        {step > 0 ? <button type="button" className="icon-btn icon-btn-sm" onClick={() => go(-1)} aria-label="Назад"><ArrowLeft size={18} /></button> : <span />}
-        <div className="onb-dots" aria-label={`Шаг ${step + 1} из ${steps.length}`}>
+        {step > 0 ? <button type="button" className="icon-btn icon-btn-sm" onClick={() => go(-1)} aria-label={t('Назад')}><ArrowLeft size={18} /></button> : <span />}
+        <div className="onb-dots" aria-label={t('Шаг {n} из {total}', { n: step + 1, total: steps.length })}>
           {steps.map((s, i) => <span key={s} className={cx('onb-dot', i <= step && 'on')} />)}
         </div>
-        {step > 0 && !isLast ? <button type="button" className="btn btn-ghost btn-sm" onClick={finish}>Пропустить</button> : <span />}
+        {step > 0 && !isLast ? <button type="button" className="btn btn-ghost btn-sm" onClick={finish}>{t('Пропустить')}</button> : <span />}
       </div>
 
       <div className="onb-stage">
@@ -66,30 +68,31 @@ export default function Onboarding() {
           >
             {id === 'welcome' && (
               <div className="onb-welcome">
+                <div className="onb-ui-lang"><UiLangChoice /></div>
                 <motion.div className="onb-logo" initial={{ scale: 0.6, rotate: -12, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>N</motion.div>
-                <h1>Языки — <span className="accent-text">с нуля до B2</span></h1>
-                <p className="lead muted">Слова с картинками, грамматика на русском, живые тексты, произношение и умное повторение. Бесплатно.</p>
+                <h1>{t('Языки — {accent}', { accent: <span className="accent-text">{t('с нуля до B2')}</span> })}</h1>
+                <p className="lead muted">{t('Слова с картинками, грамматика на русском, живые тексты, произношение и умное повторение. Бесплатно.')}</p>
                 <div className="onb-features">
-                  <span>📚 {Math.floor(WORDS.length / 100) * 100}+ слов</span><span>🧩 {GRAMMAR.length} уроков грамматики</span><span>🎧 Аудирование и речь</span><span>🔁 Интервальное повторение</span>
+                  <span>📚 {t('{n}+ слов', { n: Math.floor(WORDS.length / 100) * 100 })}</span><span>🧩 {t('{n} уроков грамматики', { n: GRAMMAR.length })}</span><span>🎧 {t('Аудирование и речь')}</span><span>🔁 {t('Интервальное повторение')}</span>
                 </div>
-                <h2 className="onb-lang-q">Какой язык будем учить?</h2>
+                <h2 className="onb-lang-q">{t('Какой язык будем учить?')}</h2>
                 <div className="onb-langs">
                   {Object.values(COURSES).map((c) => (
                     <motion.button key={c.id} type="button" whileTap={{ scale: 0.97 }} className="choice-card onb-lang" onClick={() => pickLang(c.id)}>
                       <span className="onb-lang-flag" aria-hidden="true">{c.flag}</span>
-                      <span><b>{c.name}</b><span className="muted small block">с нуля до B2, на русском</span></span>
+                      <span><b>{c.name}</b><span className="muted small block">{t('с нуля до B2, на русском')}</span></span>
                       <ArrowRight size={18} />
                     </motion.button>
                   ))}
                 </div>
-                {accountsEnabled && <p className="small muted">Уже есть аккаунт? <Link to="/auth?mode=login" className="link" onClick={() => setOnboarded(true)}>Войти</Link></p>}
+                {accountsEnabled && <p className="small muted">{t('Уже есть аккаунт? {link}', { link: <Link to="/auth?mode=login" className="link" onClick={() => setOnboarded(true)}>{t('Войти')}</Link> })}</p>}
               </div>
             )}
 
             {id === 'goals' && (
               <>
-                <h2>Зачем вы учите {COURSE.acc}?</h2>
-                <p className="muted">Можно выбрать несколько — подберём подходящие темы.</p>
+                <h2>{t('Зачем вы учите {lang}?', { lang: COURSE.acc })}</h2>
+                <p className="muted">{t('Можно выбрать несколько — подберём подходящие темы.')}</p>
                 <div className="choice-grid">
                   {GOALS.map((g) => {
                     const on = p.goals.includes(g.id);
@@ -108,20 +111,20 @@ export default function Onboarding() {
 
             {id === 'level' && (
               <>
-                <h2>Какой у вас уровень?</h2>
-                <p className="muted">Не уверены — пройдите короткий тест.</p>
+                <h2>{t('Какой у вас уровень?')}</h2>
+                <p className="muted">{t('Не уверены — пройдите короткий тест.')}</p>
                 <div className="choice-list">
                   <button type="button" className={cx('choice-card', start === 'zero' && 'on')} onClick={() => setStart('zero')}>
                     <span className="choice-emoji"><Sprout size={24} /></span>
-                    <span><b>Начинаю с нуля</b><span className="muted small block">Начнём с алфавита, приветствий и первых слов</span></span>
+                    <span><b>{t('Начинаю с нуля')}</b><span className="muted small block">{t('Начнём с алфавита, приветствий и первых слов')}</span></span>
                   </button>
                   <button type="button" className={cx('choice-card', start === 'test' && 'on')} onClick={() => setStart('test')}>
                     <span className="choice-emoji"><GraduationCap size={24} /></span>
-                    <span><b>Немного знаю — пройти тест</b><span className="muted small block">3–8 минут, сразу после настройки</span></span>
+                    <span><b>{t('Немного знаю — пройти тест')}</b><span className="muted small block">{t('3–8 минут, сразу после настройки')}</span></span>
                   </button>
                   <button type="button" className={cx('choice-card', start === 'pick' && 'on')} onClick={() => setStart('pick')}>
                     <span className="choice-emoji"><ListChecks size={24} /></span>
-                    <span><b>Знаю свой уровень</b><span className="muted small block">Выберите сами</span></span>
+                    <span><b>{t('Знаю свой уровень')}</b><span className="muted small block">{t('Выберите сами')}</span></span>
                   </button>
                 </div>
                 <AnimatePresence>
@@ -140,8 +143,8 @@ export default function Onboarding() {
 
             {id === 'rhythm' && (
               <>
-                <h2>Как часто хотите заниматься?</h2>
-                <p className="muted">Регулярность важнее длительности: 10 минут каждый день лучше, чем час раз в неделю.</p>
+                <h2>{t('Как часто хотите заниматься?')}</h2>
+                <p className="muted">{t('Регулярность важнее длительности: 10 минут каждый день лучше, чем час раз в неделю.')}</p>
                 <div className="choice-list">
                   {DAILY_GOALS.map((g) => (
                     <button key={g.xp} type="button" className={cx('choice-card row-card', p.dailyGoal === g.xp && 'on')} onClick={() => updateProfile({ dailyGoal: g.xp })}>
@@ -150,7 +153,7 @@ export default function Onboarding() {
                     </button>
                   ))}
                 </div>
-                <h3 className="mt">В какие дни?</h3>
+                <h3 className="mt">{t('В какие дни?')}</h3>
                 <div className="day-chips">
                   {DAYS.map((d, i) => {
                     const n = i + 1;
@@ -164,17 +167,17 @@ export default function Onboarding() {
             {id === 'remind' && (
               <>
                 <div className="big-icon"><Bell size={34} /></div>
-                <h2>Напоминать о занятиях?</h2>
-                <p className="muted">Пришлём короткое письмо в выбранное время — только в дни занятий и только если вы ещё не занимались.</p>
+                <h2>{t('Напоминать о занятиях?')}</h2>
+                <p className="muted">{t('Пришлём короткое письмо в выбранное время — только в дни занятий и только если вы ещё не занимались.')}</p>
                 <div className="card remind-card">
                   <div className="row between">
-                    <span className="row gap-s"><Mail size={18} /> <b>Напоминания на почту</b></span>
-                    <Switch checked={p.emailReminders} onChange={(v) => updateProfile({ emailReminders: v })} label="Напоминания на почту" />
+                    <span className="row gap-s"><Mail size={18} /> <b>{t('Напоминания на почту')}</b></span>
+                    <Switch checked={p.emailReminders} onChange={(v) => updateProfile({ emailReminders: v })} label={t('Напоминания на почту')} />
                   </div>
                   <AnimatePresence>
                     {p.emailReminders && (
                       <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-                        <p className="small muted mt-s">Во сколько?</p>
+                        <p className="small muted mt-s">{t('Во сколько?')}</p>
                         <div className="hour-chips">
                           {HOURS.map((h) => <button key={h} type="button" className={cx('day-chip', p.reminderHour === h && 'on')} onClick={() => updateProfile({ reminderHour: h })}>{String(h).padStart(2, '0')}:00</button>)}
                         </div>
@@ -182,17 +185,17 @@ export default function Onboarding() {
                     )}
                   </AnimatePresence>
                 </div>
-                {p.emailReminders && (!accountsEnabled || !emailReady) && <p className="small muted">Письма-напоминания скоро появятся: выбор сохранится, и они начнут приходить автоматически.</p>}
-                {p.emailReminders && accountsEnabled && !user && <p className="small muted">Для писем понадобится бесплатный аккаунт — создадим его на следующем шаге.</p>}
+                {p.emailReminders && (!accountsEnabled || !emailReady) && <p className="small muted">{t('Письма-напоминания скоро появятся: выбор сохранится, и они начнут приходить автоматически.')}</p>}
+                {p.emailReminders && accountsEnabled && !user && <p className="small muted">{t('Для писем понадобится бесплатный аккаунт — создадим его на следующем шаге.')}</p>}
               </>
             )}
 
             {id === 'account' && (
               <>
-                <h2>Создайте бесплатный аккаунт</h2>
-                <p className="muted">Прогресс сохранится на всех устройствах, появится место в рейтинге и напоминания. Можно и позже.</p>
+                <h2>{t('Создайте бесплатный аккаунт')}</h2>
+                <p className="muted">{t('Прогресс сохранится на всех устройствах, появится место в рейтинге и напоминания. Можно и позже.')}</p>
                 <RegisterForm compact onDone={finish} />
-                <button type="button" className="btn btn-ghost btn-block" onClick={finish}>Продолжить без аккаунта</button>
+                <button type="button" className="btn btn-ghost btn-block" onClick={finish}>{t('Продолжить без аккаунта')}</button>
               </>
             )}
           </motion.div>
@@ -202,7 +205,7 @@ export default function Onboarding() {
       {id !== 'welcome' && id !== 'account' && (
         <div className="onb-foot">
           <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!canNext} onClick={() => (isLast ? finish() : go(1))}>
-            {isLast ? (start === 'test' ? 'Перейти к тесту' : 'Начать учиться') : 'Дальше'} <ArrowRight size={18} />
+            {isLast ? (start === 'test' ? t('Перейти к тесту') : t('Начать учиться')) : t('Дальше')} <ArrowRight size={18} />
           </button>
         </div>
       )}

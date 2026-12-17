@@ -66,7 +66,7 @@ await db.exec(`
   grant execute on function storage.foldername(text) to anon, authenticated, service_role;
 `);
 
-for (const file of ['0001_init.sql', '0003_avatars_admin.sql', '0004_social.sql', '0005_premium.sql']) {
+for (const file of ['0001_init.sql', '0003_avatars_admin.sql', '0004_social.sql', '0005_premium.sql', '0006_ui_languages.sql']) {
   try {
     await db.exec(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
     ok(`миграция ${file} применяется`);
@@ -545,6 +545,17 @@ st = await val('authenticated', P1, 'select public.premium_status() as v');
 check('после оплаты доступ открыт', st.active === true && st.source === 'subscription' && st.subscription?.interval === 'month', JSON.stringify(st));
 const pk = await val('authenticated', P1, `select public.premium_pack('nl') as v`);
 check('подписчик получает платные уроки', pk?.version === 'abcdef12' && pk.data.TOPICS_RAW[0].id === 'secret');
+// Пакеты для других языков объяснений (0006_ui_languages.sql)
+await db.query(`insert into private.premium_packs (lang, version, data) values ('nl-uk', 'abcdef34', '{"TOPICS_RAW":[{"id":"secret-uk"}]}'), ('nl-en', 'abcdef56', '{"TOPICS_RAW":[]}')`);
+const pkUk = await val('authenticated', P1, `select public.premium_pack('nl-uk') as v`);
+check('подписчик получает уроки с украинским переводом', pkUk?.version === 'abcdef34' && pkUk.data.TOPICS_RAW[0].id === 'secret-uk');
+st = await val('authenticated', P1, 'select public.premium_status() as v');
+check('статус подписки называет версии всех пакетов', st.packs['nl-uk'] === 'abcdef34' && st.packs['nl-en'] === 'abcdef56' && st.packs.nl === 'abcdef12', JSON.stringify(st.packs));
+check('неизвестный ключ пакета ничего не выдаёт', (await val('authenticated', P1, `select public.premium_pack('nl-de') as v`)) == null);
+try {
+  await db.query(`insert into private.premium_packs (lang, version, data) values ('de', 'abcdef78', '{}')`);
+  bad('пакет с неизвестным языком не сохраняется', 'запись прошла');
+} catch { ok('пакет с неизвестным языком не сохраняется'); }
 check('чужая подписка не даёт доступа', (await val('authenticated', P2, 'select public.premium_status() as v')).active === false);
 
 // Старое уведомление, пришедшее позже, не отменяет новое

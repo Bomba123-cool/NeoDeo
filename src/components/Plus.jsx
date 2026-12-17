@@ -6,8 +6,13 @@ import { packInstalled } from '../data/index.js';
 import { LANG } from '../data/course.js';
 import { Spinner, Empty } from './ui.jsx';
 import { cx } from '../lib/utils.js';
+import { t } from '../i18n/index.js';
 
 export const PLUS_NAME = 'NeoDeo Plus';
+
+// Подписи для карточек, у которых проп называется t (внутри них t() недоступна)
+const lockedLabel = (title) => t('{title} — доступно с {plus}', { title, plus: PLUS_NAME });
+const KIND = { dialog: t('Диалог'), song: t('Песня'), text: t('Текст') };
 
 // plus — подписка действует; waiting — подписка есть, но уроки ещё скачиваются
 export function usePlus() {
@@ -29,7 +34,7 @@ export function PlusBanner({ title, text }) {
         <b>{title}</b>
         <span className="muted small block">{text}</span>
       </span>
-      <Link to="/premium" className="btn btn-primary btn-sm">Открыть</Link>
+      <Link to="/premium" className="btn btn-primary btn-sm">{t('Открыть')}</Link>
     </div>
   );
 }
@@ -37,7 +42,7 @@ export function PlusBanner({ title, text }) {
 // Закрытые карточки — ведут на страницу подписки
 export function LockedTopicCard({ t }) {
   return (
-    <Link to="/premium" className="topic-card locked" aria-label={`${t.title} — доступно с ${PLUS_NAME}`}>
+    <Link to="/premium" className="topic-card locked" aria-label={lockedLabel(t.title)}>
       <span className="topic-emoji">{t.icon}</span>
       <span className="topic-text">
         <b>{t.title}</b>
@@ -65,7 +70,7 @@ export function LockedTextCard({ t }) {
       <span className="text-emoji">{t.icon}</span>
       <b>{t.title}</b>
       {t.nl && <span className="muted small" lang={LANG}>{t.nl}</span>}
-      <span className="tag"><Lock size={12} /> {t.kind === 'dialog' ? 'Диалог' : t.kind === 'song' ? 'Песня' : 'Текст'}</span>
+      <span className="tag"><Lock size={12} /> {t.kind === 'dialog' ? KIND.dialog : t.kind === 'song' ? KIND.song : KIND.text}</span>
     </Link>
   );
 }
@@ -73,10 +78,10 @@ export function LockedTextCard({ t }) {
 // Для страниц урока: урок есть в курсе, но закрыт (или ещё скачивается)
 export function PlusGate({ title }) {
   const { waiting } = usePlus();
-  if (waiting) return <Spinner label="Загружаем уроки NeoDeo Plus…" />;
+  if (waiting) return <Spinner label={t('Загружаем уроки NeoDeo Plus…')} />;
   return (
-    <Empty icon={<Crown size={34} />} title={title ? `«${title}» — урок ${PLUS_NAME}` : `Урок ${PLUS_NAME}`} text="Уровни B1–B2, тексты, диалоги и песни открываются с подпиской.">
-      <Link to="/premium" className="btn btn-primary">Подробнее о подписке</Link>
+    <Empty icon={<Crown size={34} />} title={title ? t('«{title}» — урок {plus}', { title, plus: PLUS_NAME }) : t('Урок {plus}', { plus: PLUS_NAME })} text={t('Уровни B1–B2, тексты, диалоги и песни открываются с подпиской.')}>
+      <Link to="/premium" className="btn btn-primary">{t('Подробнее о подписке')}</Link>
     </Empty>
   );
 }

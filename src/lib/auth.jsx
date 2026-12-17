@@ -3,12 +3,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { backend, humanError } from './backend.js';
 import {
   getState, setState, subscribe, on, mergeProgress, progressSnapshot, updateSettings, updateProfile,
-  setOnboarded, resetAll, DEFAULT_SETTINGS,
+  setOnboarded, resetAll, DEFAULT_SETTINGS, switchUi,
 } from './store.js';
 import { toast } from './toast.js';
 import { refreshPremium } from './premium.js';
 import { debounce } from './utils.js';
 import { LANG } from '../data/course.js';
+import { UI, UI_LANGS } from '../i18n/index.js';
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -42,6 +43,18 @@ export function AuthProvider({ children }) {
       const local = getState();
       mergeProgress(p.progress);
       const remoteSettings = cleanSettings(p.settings);
+      // Язык интерфейса: побеждает более новый выбор (на этом устройстве или в профиле)
+      const mine = local.settings;
+      if (UI_LANGS[remoteSettings.ui] && (remoteSettings.uiAt || 0) > (mine.uiAt || 0)) {
+        if (remoteSettings.ui !== UI) {
+          updateSettings(remoteSettings);
+          switchUi(remoteSettings.ui);
+          return;
+        }
+      } else {
+        delete remoteSettings.ui;
+        delete remoteSettings.uiAt;
+      }
       if (Object.keys(remoteSettings).length) updateSettings(remoteSettings);
       // Уровень на сервере относится к тому языку, который был активен при последней синхронизации
       const sameLang = (p.progress?.lang || 'nl') === LANG;

@@ -1,29 +1,35 @@
 // Проверка учебного контента: структура, уникальность, корректность вариантов ответа.
 // Запуск: npm run test:content
-// Проверяет оба курса: каждый — в отдельном процессе, потому что язык выбирается
-// один раз при загрузке модулей (src/data/course.js читает localStorage).
+// Проверяет все курсы с каждым языком объяснений (nl, en — с русского; nl-uk, en-uk, nl-en):
+// каждый — в отдельном процессе, потому что язык выбирается один раз при загрузке модулей
+// (src/data/course.js и src/i18n/index.js читают localStorage).
+// Сначала проверяются словари переводов (scripts/check-i18n.mjs).
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { COURSE_KEYS, parseCourseKey } from '../src/data/localize.js';
 
-const LANGS = ['nl', 'en'];
-const only = process.env.NEODEO_LANG;
-if (!only) {
+const key = process.env.NEODEO_LANG;
+if (!key) {
   let failed = false;
-  for (const l of LANGS) {
+  console.log('===== Переводы =====');
+  const i = spawnSync(process.execPath, [fileURLToPath(new URL('./check-i18n.mjs', import.meta.url))], { stdio: 'inherit' });
+  if (i.status !== 0) failed = true;
+  for (const l of COURSE_KEYS) {
     console.log(`\n===== Курс: ${l} =====`);
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { stdio: 'inherit', env: { ...process.env, NEODEO_LANG: l } });
     if (r.status !== 0) failed = true;
   }
   process.exit(failed ? 1 : 0);
 }
-if (!LANGS.includes(only)) { console.error(`Неизвестный язык ${only}`); process.exit(1); }
-const mem = { 'neodeo:lang': only };
+if (!COURSE_KEYS.includes(key)) { console.error(`Неизвестный курс ${key}`); process.exit(1); }
+const { course: only, ui } = parseCourseKey(key);
+const mem = { 'neodeo:lang': only, 'neodeo:ui': ui };
 globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
 
 await import('./lib/use-course.mjs');
 const { TOPICS, WORDS, SENTENCES, GAPS, PLACEMENT, GRAMMAR, TEXTS, SONGS, LEVEL_IDS, ACHIEVEMENTS, GOALS, installPack, CATALOG, FREE_LEVELS, knownWordId } = await import('../src/data/index.js');
 // Проверяем весь курс: бесплатную часть и платную (NeoDeo Plus)
-const { pack } = await import(`virtual:neodeo-course/${only}`);
+const { pack, missing } = await import(`virtual:neodeo-course/${key}`);
 const freeWordIds = WORDS.map((w) => w.id);
 const catalogOk = CATALOG.topics.every((t) => !TOPICS.some((x) => x.id === t.id));
 if (!installPack(pack)) { console.error('Не удалось подключить платную часть курса'); process.exit(1); }
@@ -34,6 +40,13 @@ const err = (where, msg) => errors.push(`${where}: ${msg}`);
 const norm = (s) => String(s).trim().toLowerCase();
 const dupes = (arr) => arr.filter((x, i) => arr.indexOf(x) !== i);
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
+
+// ---------- Перевод на язык объяснений ----------
+if (missing.size) err('перевод', `нет перевода у ${missing.size} строк курса (node scripts/check-i18n.mjs content), например: «${[...missing][0].slice(0, 60)}»`);
+if (ui !== 'ru') {
+  for (const t of TOPICS) for (const w of t.words) if (ui === 'en' && w.tr) err(w.id, 'для английского интерфейса произношение русскими буквами не показывается');
+  for (const t of TOPICS) for (const w of t.words) if (ui === 'uk' && /[ыэъё]/i.test(w.tr)) err(w.id, `в произношении остались русские буквы: «${w.tr}»`);
+}
 
 // ---------- Темы и слова ----------
 for (const d of dupes(TOPICS.map((t) => t.id))) err('темы', `повтор id «${d}»`);

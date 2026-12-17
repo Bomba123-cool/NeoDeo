@@ -6,6 +6,7 @@ import { ArrowLeft, Volume2, Snail, X } from 'lucide-react';
 import { speak, canSpeak } from '../lib/speech.js';
 import { splitArticle, cx } from '../lib/utils.js';
 import { LANG } from '../data/course.js';
+import { t } from '../i18n/index.js';
 
 // Слово с подсвеченным артиклем: de — синий, het — оранжевый
 export function Nl({ text, className }) {
@@ -27,8 +28,8 @@ export function SpeakButton({ text, slow = false, size = 'md', label, className,
     <button
       type="button"
       className={cx('icon-btn', `icon-btn-${size}`, on && 'speaking', className)}
-      aria-label={label || (slow ? 'Произнести медленно' : 'Произнести')}
-      title={slow ? 'Медленно' : 'Послушать'}
+      aria-label={label || (slow ? t('Произнести медленно') : t('Произнести'))}
+      title={slow ? t('Медленно') : t('Послушать')}
       autoFocus={autoFocus}
       onClick={async (e) => {
         e.stopPropagation();
@@ -125,7 +126,7 @@ export function PageHeader({ title, subtitle, back, actions, eyebrow }) {
   return (
     <header className="page-head">
       {back && (
-        <Link to={back} className="back-link"><ArrowLeft size={18} /> Назад</Link>
+        <Link to={back} className="back-link"><ArrowLeft size={18} /> {t('Назад')}</Link>
       )}
       <div className="page-head-row">
         <div>
@@ -150,7 +151,7 @@ export function Empty({ icon, title, text, children }) {
   );
 }
 
-export function Spinner({ label = 'Загрузка…' }) {
+export function Spinner({ label = t('Загрузка…') }) {
   return <div className="spinner" role="status" aria-label={label}><span /></div>;
 }
 
@@ -172,7 +173,7 @@ export function Modal({ open, onClose, title, children, actions }) {
             initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.2 }}
           >
-            <button type="button" className="icon-btn icon-btn-sm modal-x" onClick={onClose} aria-label="Закрыть"><X size={16} /></button>
+            <button type="button" className="icon-btn icon-btn-sm modal-x" onClick={onClose} aria-label={t('Закрыть')}><X size={16} /></button>
             {title && <h3>{title}</h3>}
             <div className="modal-body">{children}</div>
             {actions && <div className="modal-actions">{actions}</div>}

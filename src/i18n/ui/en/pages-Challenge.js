@@ -1,0 +1,20 @@
+// Перевод интерфейса (en) для src/pages/Challenge.jsx. Ключ — русская фраза из t() или формы pl() через «|».
+export default {
+  "Вызов дня": "Daily challenge",
+  "Каждый день — новые 10 заданий, одинаковые для всех. В рейтинг идёт первая попытка: точность важнее скорости.": "Every day there are 10 new tasks, the same for everyone. Only your first attempt counts for the leaderboard: accuracy matters more than speed.",
+  "{n} заданий: словарь и грамматика всех уровней.": "{n} tasks: vocabulary and grammar from all levels.",
+  "Ваш результат сегодня: {pct}%.": "Your score today: {pct}%.",
+  "Вы ещё не проходили вызов сегодня.": "You haven't taken today's challenge yet.",
+  "Чтобы попасть в рейтинг, {login}.": "To get on the leaderboard, {login}.",
+  "войдите": "log in",
+  "Пройти ещё раз": "Try again",
+  "Начать": "Start",
+  "Лучшие сегодня": "Today's best",
+  "Сегодня ещё никто не проходил вызов. Станьте первым!": "No one has taken today's challenge yet. Be the first!",
+  "Вы": "You",
+  "Войдите в аккаунт, чтобы результат попал в рейтинг.": "Log in to your account to get your score on the leaderboard.",
+  "Отправляем результат…": "Sending your result…",
+  "Ваше место сегодня: {rank} из {players}": "Your place today: {rank} of {players}",
+  "В рейтинге учитывается первая попытка (место {rank}).": "Only your first attempt counts for the leaderboard (place {rank}).",
+  "К рейтингу": "To the leaderboard",
+};
