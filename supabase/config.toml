@@ -15,8 +15,7 @@ verify_jwt = false
 # Вход и регистрация (supabase config push меняет только перечисленные здесь параметры)
 [auth]
 site_url = "https://neodeo.nl/"
-# github.io и pages.dev — старые адреса, остаются на время перехода
-additional_redirect_urls = ["https://neodeo.nl/**", "https://www.neodeo.nl/**", "https://neodeo.pages.dev/**", "https://bomba123-cool.github.io/NeoDeo/**", "http://localhost:5173/**"]
+additional_redirect_urls = ["https://neodeo.nl/**", "https://www.neodeo.nl/**", "http://localhost:5173/**"]
 minimum_password_length = 8
 password_requirements = "letters_digits"
 
