@@ -66,7 +66,7 @@ jobs:
           cp github-pages/index.html gh-redirect/index.html
           cp github-pages/index.html gh-redirect/404.html
           cp static/move.js gh-redirect/move.js
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: gh-redirect
 
