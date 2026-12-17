@@ -1,3 +1,5 @@
+// Первым: приём прогресса со старых адресов сайта (до чтения localStorage остальным кодом)
+import { moving } from './lib/move-in.js';
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createHashRouter, RouterProvider, Navigate, useNavigate } from 'react-router';
@@ -117,7 +119,8 @@ const router = createHashRouter([
   },
 ]);
 
-createRoot(document.getElementById('root')).render(
+// Пока принимается прогресс со старого адреса, приложение не запускаем: после записи страница перезагрузится
+if (!moving) createRoot(document.getElementById('root')).render(
   <StrictMode>
     <AuthProvider>
       <RouterProvider router={router} />

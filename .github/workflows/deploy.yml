@@ -1,4 +1,5 @@
-# Сборка и публикация NeoDeo на GitHub Pages при каждом push в main
+# Сборка и публикация NeoDeo на Cloudflare Pages (neodeo.nl) при каждом push в main.
+# На GitHub Pages остаётся только переадресация со старого адреса на neodeo.nl.
 name: Deploy to GitHub Pages
 
 on:
@@ -57,9 +58,17 @@ jobs:
           wranglerVersion: '4.175.0'
           preCommands: npx -y wrangler@4.175.0 pages project create neodeo --production-branch=main || true
           command: pages deploy dist --project-name=neodeo --branch=main --commit-dirty=true
+      # Старый адрес bomba123-cool.github.io/NeoDeo/ больше не показывает сайт,
+      # а переводит на neodeo.nl, перенося прогресс гостя (static/move.js)
+      - name: Переадресация со старого адреса GitHub Pages
+        run: |
+          mkdir -p gh-redirect
+          cp github-pages/index.html gh-redirect/index.html
+          cp github-pages/index.html gh-redirect/404.html
+          cp static/move.js gh-redirect/move.js
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: gh-redirect
 
   deploy:
     needs: build
