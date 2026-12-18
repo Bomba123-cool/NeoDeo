@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#ff6a1a"/><path d="M19 46V18h5.5l15 19.5V18H45v28h-5.5L24.5 26.5V46z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><clipPath id="r"><rect width="512" height="512" rx="120"/></clipPath><g clip-path="url(#r)"><defs><linearGradient id="g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#e8540a"/></linearGradient></defs><rect width="512" height="512" fill="#16171c"/>
+    <path d="M396 226L440 296L330 240Z" fill="#fff"/><rect x="250" y="96" width="190" height="150" rx="60" fill="#fff"/>
+    <circle cx="305" cy="171" r="13" fill="#16171c"/><circle cx="345" cy="171" r="13" fill="#16171c"/><circle cx="385" cy="171" r="13" fill="#16171c"/>
+    <path d="M124 392L92 462L200 404Z" fill="url(#g0)"/><rect x="72" y="176" width="280" height="240" rx="84" fill="url(#g0)"/>
+    <path d="M164 350V242l96 108V242" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
