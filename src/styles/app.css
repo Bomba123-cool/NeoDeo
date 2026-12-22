@@ -1389,3 +1389,14 @@ td[lang='nl'] { font-weight: 600; }
   .unit-head { gap: 10px; padding: 12px; }
   .onb-ui-lang .seg-item { padding: 0 6px; font-size: 0.78rem; }
 }
+@media (max-width: 640px) {
+  .xp-floats { top: 104px; }
+  .item-anim > .match { flex: 1 1 auto; max-height: 520px; }
+  .match-card { flex: 1 1 56px; max-height: 96px; }
+}
+/* Итог урока сам показывает опыт: всплывашка поверх него не нужна */
+body:has(.result-ring) .xp-floats { display: none; }
+@media (max-width: 640px) {
+  .item-anim .correct { scroll-margin-bottom: 190px; }
+  .session:has(.fb-bad) .session-body { padding-bottom: calc(200px + env(safe-area-inset-bottom)); }
+}

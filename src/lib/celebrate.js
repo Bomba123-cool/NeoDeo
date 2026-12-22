@@ -14,11 +14,12 @@ export function celebrate(item) {
 export const dismissCelebration = () => set({ queue: snap.queue.slice(1) });
 export const useCelebrations = () => useSyncExternalStore(subscribe, () => snap, () => snap);
 
-// Упражнение в процессе: окна откладываются
+// Упражнение в процессе: окна откладываются. После конца ещё пауза, чтобы сначала увидеть свой результат
+const SEE_RESULT = 2500;
 export function useBusy(on) {
   useEffect(() => {
     if (!on) return undefined;
     set({ busy: snap.busy + 1 });
-    return () => set({ busy: Math.max(0, snap.busy - 1) });
+    return () => { setTimeout(() => set({ busy: Math.max(0, snap.busy - 1) }), SEE_RESULT); };
   }, [on]);
 }

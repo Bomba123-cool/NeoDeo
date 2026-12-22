@@ -182,7 +182,11 @@ export function Session({
       if (e.key === 'Enter' && !e.target.closest('textarea')) { e.preventDefault(); next(); }
     };
     // Небольшая пауза, чтобы Enter из поля ввода не пролистнул задание сразу
-    const t = setTimeout(() => window.addEventListener('keydown', fn), 120);
+    const t = setTimeout(() => {
+      window.addEventListener('keydown', fn);
+      // На телефоне панель с ответом может закрыть верный вариант — подвигаем его в видимую часть
+      document.querySelector('.item-anim .correct')?.scrollIntoView({ block: 'nearest' });
+    }, 120);
     return () => { clearTimeout(t); window.removeEventListener('keydown', fn); };
   }, [phase, next]);
 
