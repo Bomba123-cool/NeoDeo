@@ -17,6 +17,7 @@ import { addDays, today, cx, plural } from '../lib/utils.js';
 import { toast } from '../lib/toast.js';
 import { usePremium } from '../lib/premium.js';
 import { t } from '../i18n/index.js';
+import { IS_APP } from '../lib/app.js';
 
 function Heatmap({ daily, goal }) {
   const now = today();
@@ -96,7 +97,7 @@ export default function Profile() {
         <div className="grow">
           <h2>{user && name ? name : t('Гость')}</h2>
           {user ? (
-            <p className="muted small">{user.email} · <Link to="/premium" className={cx('plan', plus && 'plan-plus')}><Crown size={12} /> {plus ? 'NeoDeo Plus' : t('Бесплатный план')}</Link></p>
+            <p className="muted small">{user.email}{!IS_APP && <> · <Link to="/premium" className={cx('plan', plus && 'plan-plus')}><Crown size={12} /> {plus ? 'NeoDeo Plus' : t('Бесплатный план')}</Link></>}</p>
           ) : (
             <p className="muted small">{t('Прогресс хранится только на этом устройстве.')}</p>
           )}
@@ -129,14 +130,14 @@ export default function Profile() {
 
       <div className="card mini-progress">
         <div><b>{GRAMMAR.filter((g) => s.done[`grammar:${g.id}`]).length}/{GRAMMAR.length + (packInstalled() ? 0 : CATALOG.grammar.length)}</b><span className="muted small">{t('уроков грамматики')}</span></div>
-        <div><b>{TEXTS.filter((t) => s.done[`text:${t.id}`]).length}/{CATALOG.texts.length}</b><span className="muted small">{t('текстов прочитано')}</span></div>
+        {!IS_APP && <div><b>{TEXTS.filter((t) => s.done[`text:${t.id}`]).length}/{CATALOG.texts.length}</b><span className="muted small">{t('текстов прочитано')}</span></div>}
         <div><b>{s.stats.exercises}</b><span className="muted small">{t('упражнений')}</span></div>
         <div><b>{s.stats.reviews}</b><span className="muted small">{t('повторений')}</span></div>
         <div><b>×{s.stats.maxCombo || 0}</b><span className="muted small">{t('лучшее комбо')}</span></div>
         <div><b>{s.stats.duelWins || 0}</b><span className="muted small">{t('побед в дуэлях')}</span></div>
       </div>
 
-      <h3 className="section-title">{t('Достижения · {got} из {total}', { got: Object.keys(s.achievements).length, total: ACHIEVEMENTS.length })}</h3>
+      <h3 className="section-title">{t('Достижения · {got} из {total}', { got: ACHIEVEMENTS.filter((a) => s.achievements[a.id]).length, total: ACHIEVEMENTS.length })}</h3>
       <div className="ach-grid">
         {ACHIEVEMENTS.map((a, i) => {
           const on = !!s.achievements[a.id];

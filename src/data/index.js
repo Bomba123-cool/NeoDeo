@@ -4,6 +4,7 @@ import { LANG, PACK_KEY } from './course.js';
 import { t } from '../i18n/index.js';
 import { pictureFor } from './pictures.js';
 import { FREE_LEVELS } from './split.js';
+import { IS_APP } from '../lib/app.js';
 
 // Бесплатная часть курса и витрина платной (см. data/split.js и vite.config.js).
 // Курс выбирается по изучаемому языку и языку объяснений (data/localize.js).
@@ -24,6 +25,9 @@ export { FREE_LEVELS, PREMIUM_LEVELS } from './split.js';
 export const LEVEL_IDS = LEVELS.map((l) => l.id);
 export const CATALOG = catalog;
 export const isFreeLevel = (level) => FREE_LEVELS.includes(level);
+// Уровень для показа. В приложении нет B1–B2: ученику с таким уровнем показываем старший из имеющихся,
+// а в профиле его уровень остаётся прежним.
+export const shownLevel = (level) => (!level || LEVEL_IDS.includes(level) ? level : LEVEL_IDS.at(-1));
 
 // Всё ниже — изменяемые списки: после покупки подписки в них добавляются платные уроки
 // (installPack), поэтому другие модули должны читать их при каждом обращении.
@@ -68,6 +72,7 @@ addLookup(WORDS, TEXTS);
 
 /* ---------- Платные уроки (NeoDeo Plus) ---------- */
 const CAT_TOPIC = new Map(catalog.topics.map((t) => [t.id, t]));
+const WORD_COUNT = new Map(catalog.ids || catalog.topics.map((t) => [t.id, t.count]));
 const CAT_GRAMMAR = new Map(catalog.grammar.map((g) => [g.id, g]));
 const CAT_TEXT = new Map(catalog.texts.map((t) => [t.id, t]));
 const CAT_SONG = new Map(catalog.songs.map((s) => [s.id, s]));
@@ -83,9 +88,9 @@ export const packInstalled = () => installed;
 export function knownWordId(id) {
   if (WORD[id]) return true;
   const i = String(id).lastIndexOf(':');
-  const t = i > 0 && CAT_TOPIC.get(id.slice(0, i));
+  const count = i > 0 ? WORD_COUNT.get(id.slice(0, i)) : 0;
   const n = Number(id.slice(i + 1));
-  return !!t && Number.isInteger(n) && n >= 0 && n < t.count;
+  return !!count && Number.isInteger(n) && n >= 0 && n < count;
 }
 
 // Слова закрытых уровней для теста на уровень
@@ -165,7 +170,8 @@ export const ACHIEVEMENTS = [
   { id: 'early', icon: '🐦', title: t('Жаворонок'), desc: t('Позанимайтесь до 7 утра') },
   { id: 'song', icon: '🎵', title: t('Меломан'), desc: t('Разберите песню в разделе «Музыка»') },
   { id: 'bilingual', icon: '🌍', title: t('Два языка'), desc: t('Выучите по 10 слов в нидерландском и английском') },
-];
+  // Текстов и песен в приложении нет — эти достижения там получить нельзя
+].filter((a) => !IS_APP || !['reader3', 'song'].includes(a.id));
 
 export const GOALS = [
   { id: 'move', icon: '🏡', title: t('Переезд'), desc: LANG === 'en' ? t('Жить и работать за границей') : t('Жить в Нидерландах или Бельгии') },

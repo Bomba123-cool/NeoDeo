@@ -54,3 +54,23 @@ export function splitCourse(C, songs = []) {
   };
   return { free, pack, catalog };
 }
+
+// Курс для приложения (App Store, Google Play): только уровни A1–A2, без витрины платных уроков.
+// ids — номера тем B1–B2 и число слов в них, без названий: по ним при синхронизации
+// сохраняется прогресс, который человек набрал на сайте.
+export function appCourse({ free, catalog }) {
+  const only = (byLevel) => Object.fromEntries(Object.entries(byLevel).filter(([l]) => isFree(l)));
+  return {
+    free: {
+      ...free,
+      LEVELS: free.LEVELS.filter((l) => isFree(l.id)),
+      GAPS: only(free.GAPS),
+      PLACEMENT: only(free.PLACEMENT),
+      SENTENCES_RAW: only(free.SENTENCES_RAW),
+    },
+    catalog: {
+      topics: [], grammar: [], texts: [], songs: [], sentences: {}, placementWords: {},
+      ids: catalog.topics.map(({ id, count }) => [id, count]),
+    },
+  };
+}

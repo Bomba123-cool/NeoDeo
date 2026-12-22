@@ -131,4 +131,10 @@ export default {
   "У вас действует подписка NeoDeo Plus. Удаление аккаунта её не отменяет — сначала отмените подписку на странице {link}, иначе списания продолжатся.": "You have an active NeoDeo Plus subscription. Deleting your account doesn't cancel it — first cancel the subscription on the {link} page, otherwise you'll keep being charged.",
   "Введите слово {word} для подтверждения": "Type {word} to confirm",
   "добавьте: {tips}": "add: {tips}",
+  "{name} больше не заблокирован(а)": "{name} is no longer blocked",
+  "Заблокированные": "Blocked people",
+  "Они не могут звать вас в друзья, и вы не видите их в рейтинге": "They can’t send you friend requests, and you don’t see them in the leaderboard",
+  "Разблокировать {name}": "Unblock {name}",
+  "Язык приложения": "App language",
+  "У вас действует подписка, оформленная на сайте neodeo.nl. Удаление аккаунта её не отменяет — сначала отмените её на сайте, иначе списания продолжатся.": "You have an active subscription bought on neodeo.nl. Deleting your account doesn’t cancel it — cancel it on the website first, or the charges will continue.",
 };

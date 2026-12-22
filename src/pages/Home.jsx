@@ -5,7 +5,8 @@ import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Music, 
 import { useStore, todayXP, currentStreak, dueIds, knownCount, laterCount } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { Ring, Bar, LevelBadge } from '../components/ui.jsx';
-import { TOPICS, topicsOf, grammarOf, textsOf, levelInfo, ACHIEVEMENTS, WORDS, CATALOG, isFreeLevel, packInstalled } from '../data/index.js';
+import { TOPICS, topicsOf, grammarOf, textsOf, levelInfo, ACHIEVEMENTS, WORDS, CATALOG, isFreeLevel, packInstalled, shownLevel } from '../data/index.js';
+import { IS_APP } from '../lib/app.js';
 import { LockedTopicCard } from '../components/Plus.jsx';
 import { greeting, pl, plural, addDays, today, cx } from '../lib/utils.js';
 import { accountsEnabled } from '../lib/backend.js';
@@ -24,9 +25,9 @@ export function topicProgress(s, t) {
 }
 
 function nextStep(s) {
-  const level = s.profile.level || 'A1';
+  const level = shownLevel(s.profile.level) || 'A1';
   const due = dueIds(s).length;
-  if (!isFreeLevel(level) && !packInstalled()) {
+  if (!IS_APP && !isFreeLevel(level) && !packInstalled()) {
     if (due) return { to: '/review', icon: Repeat2, title: t('Повторить {words}', { words: pl(due, 'слово', 'слова', 'слов') }), text: t('Закрепите изученное.'), cta: t('Повторить') };
     return { to: '/premium', icon: Crown, emoji: '👑', title: t('Уровень {level} — в NeoDeo Plus', { level }), text: t('Темы, грамматика, тексты и песни уровней B1–B2 открываются с подпиской. Уровни A1–A2 остаются бесплатными.'), cta: t('Подробнее') };
   }
@@ -53,7 +54,7 @@ export default function Home() {
   const due = dueIds(s).length;
   const unfinished = laterCount(s);
   const known = knownCount(s);
-  const level = s.profile.level || 'A1';
+  const level = shownLevel(s.profile.level) || 'A1';
   const step = nextStep(s);
   const [nlHi, ruHi] = greeting();
   const name = profile?.username;
@@ -162,12 +163,12 @@ export default function Home() {
           <b>{t('Грамматика')}</b>
           <span className="muted small">{t('{done} из {total} уроков уровня {level}', { done: grammarOf(level).filter((g) => s.done[`grammar:${g.id}`]).length, total: grammarOf(level).length, level })}</span>
         </Link>
-        <Link to="/texts" className="tile">
+        {!IS_APP && <Link to="/texts" className="tile">
           <span className="tile-icon t-green"><BookText size={22} /></span>
           <b>{t('Тексты и диалоги')}</b>
           <span className="muted small">{t('Чтение с озвучкой и вопросами')}</span>
-        </Link>
-        {COURSE.music && <Link to="/music" className="tile">
+        </Link>}
+        {COURSE.music && !IS_APP && <Link to="/music" className="tile">
           <span className="tile-icon t-pink"><Music size={22} /></span>
           <b>{t('Музыка')}</b>
           <span className="muted small">{t('Хиты на нидерландском: слушаем и разбираем слова')}</span>

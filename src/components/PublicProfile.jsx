@@ -1,6 +1,6 @@
 // Публичный профиль ученика (открывается из рейтинга)
 import { useEffect, useState } from 'react';
-import { Flame, Sparkles, BookOpen, Trophy, UserPlus, Check, Clock } from 'lucide-react';
+import { Flame, Sparkles, BookOpen, Trophy, UserPlus, Check, Clock, Flag, Ban } from 'lucide-react';
 import { Modal, Spinner, LevelBadge } from './ui.jsx';
 import { Avatar } from './Avatar.jsx';
 import { backend, humanError } from '../lib/backend.js';
@@ -9,9 +9,69 @@ import { plural } from '../lib/utils.js';
 import { playerLevel } from '../lib/levels.js';
 import { seenText } from '../lib/social.js';
 import { useAuth } from '../lib/auth.jsx';
+import { toast } from '../lib/toast.js';
 import { t, UI_LANG } from '../i18n/index.js';
 
 const fmtDate = (d) => { const [y, m, day] = String(d).split('-').map(Number); return new Date(y, m - 1, day).toLocaleDateString(UI_LANG.locale, { day: 'numeric', month: 'long', year: 'numeric' }); };
+
+const REASONS = [
+  { id: 'name', label: t('Обидное или неприличное имя') },
+  { id: 'photo', label: t('Неприличное или чужое фото') },
+  { id: 'cheating', label: t('Накрутка опыта') },
+  { id: 'other', label: t('Другое') },
+];
+
+// Пожаловаться или заблокировать: жалобу разбирает администратор, блокировка действует сразу
+function Safety({ name, blocked, onBlocked }) {
+  const [mode, setMode] = useState(null); // report | block
+  const [reason, setReason] = useState('name');
+  const [details, setDetails] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async (fn, msg) => {
+    setBusy(true);
+    try { await fn(); toast(msg, { kind: 'success' }); setMode(null); setDetails(''); return true; } catch (e) { toast(humanError(e), { kind: 'error' }); return false; } finally { setBusy(false); }
+  };
+  if (mode === 'report') {
+    return (
+      <form className="pp-safety form" onSubmit={(e) => { e.preventDefault(); run(() => backend.reportUser(name, reason, details.trim()), t('Спасибо! Мы проверим жалобу.')); }}>
+        <h4 className="pp-sub">{t('На что пожаловаться?')}</h4>
+        <div role="radiogroup" aria-label={t('На что пожаловаться?')}>
+          {REASONS.map((r) => (
+            <label key={r.id} className="check-field"><input type="radio" name="reason" checked={reason === r.id} onChange={() => setReason(r.id)} /><span>{r.label}</span></label>
+          ))}
+        </div>
+        <textarea className="input" rows={3} maxLength={500} value={details} onChange={(e) => setDetails(e.target.value)} placeholder={t('Подробности (необязательно)')} aria-label={t('Подробности (необязательно)')} />
+        <div className="row gap-s">
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{t('Отправить жалобу')}</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode(null)}>{t('Отмена')}</button>
+        </div>
+      </form>
+    );
+  }
+  if (mode === 'block') {
+    return (
+      <div className="pp-safety">
+        <p>{t('{name} не сможет звать вас в друзья и на дуэли, а вы не будете видеть этого человека в рейтинге. Он об этом не узнает.', { name: <b>{name}</b> })}</p>
+        <div className="row gap-s">
+          <button type="button" className="btn btn-danger btn-sm" disabled={busy}
+            onClick={async () => { if (await run(() => backend.blockUser(name), t('{name} заблокирован(а)', { name }))) onBlocked(true); }}>{t('Заблокировать')}</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode(null)}>{t('Отмена')}</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="pp-safety row gap-s wrap">
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode('report')}><Flag size={15} /> {t('Пожаловаться')}</button>
+      {blocked ? (
+        <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
+          onClick={async () => { if (await run(() => backend.unblockUser(name), t('{name} больше не заблокирован(а)', { name }))) onBlocked(false); }}><Ban size={15} /> {t('Разблокировать')}</button>
+      ) : (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode('block')}><Ban size={15} /> {t('Заблокировать')}</button>
+      )}
+    </div>
+  );
+}
 
 export function PublicProfile({ username, onClose }) {
   const [data, setData] = useState(undefined);
@@ -53,7 +113,7 @@ export function PublicProfile({ username, onClose }) {
                     {data.relation === 'friends' && data.online != null && <p className={data.online ? 'small c-ok' : 'small muted'}>{seenText(data.online, data.last_seen)}</p>}
                   </div>
                 </div>
-                {user && data.relation !== 'self' && (
+                {user && data.relation !== 'self' && !data.blocked && (
                   <div className="pp-friend">
                     {data.relation === 'friends' ? <span className="tag tag-ok"><Check size={14} /> {t('Вы друзья')}</span>
                       : data.relation === 'sent' ? <span className="tag"><Clock size={14} /> {t('Заявка отправлена')}</span>
@@ -75,6 +135,9 @@ export function PublicProfile({ username, onClose }) {
                     <h4 className="pp-sub">{t('Достижения · {n}', { n: ach.length })}</h4>
                     <div className="pp-ach">{ach.map((a) => <span key={a.id} className="tag" title={a.desc}>{a.icon} {a.title}</span>)}</div>
                   </>
+                )}
+                {user && data.relation !== 'self' && (
+                  <Safety key={data.username} name={data.username} blocked={!!data.blocked} onBlocked={(blocked) => setData((d) => ({ ...d, blocked, relation: null, online: null }))} />
                 )}
               </div>
             )}

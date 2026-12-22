@@ -11,6 +11,7 @@ import { PasswordMeter } from './Settings.jsx';
 import { toast } from '../lib/toast.js';
 import { cx, debounce } from '../lib/utils.js';
 import { t } from '../i18n/index.js';
+import { IS_APP, SITE } from '../lib/app.js';
 import { useMfaGate } from '../components/MfaGate.jsx';
 
 function PasswordInput({ value, onChange, autoComplete, label = t('Пароль'), invalid, name }) {
@@ -116,7 +117,7 @@ export function RegisterForm({ onDone, compact }) {
       <input className="hp" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} aria-hidden="true" name="website" />
       <label className="check-field">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-        <span>{t('Я согласен(на) с {link}', { link: <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="link">{t('политикой конфиденциальности')}</Link> })}</span>
+        <span>{t('Я согласен(на) с {link}', { link: IS_APP ? <a href={`${SITE}#/privacy`} className="link">{t('политикой конфиденциальности')}</a> : <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="link">{t('политикой конфиденциальности')}</Link> })}</span>
       </label>
       <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy || !valid}>
         {busy ? <Loader2 size={18} className="spin" /> : null} {t('Создать бесплатный аккаунт')}
@@ -172,7 +173,8 @@ function LoginForm() {
       <PasswordInput value={pw} onChange={(v) => { setPw(v); setErr(''); }} name="password" autoComplete="current-password" />
       {err && <p className="field-err" role="alert">{err}</p>}
       <div className="row between small">
-        <Link to="/auth?mode=reset" className="link">{t('Забыли пароль?')}</Link>
+        {/* Ссылка из письма работает в том же браузере, где её запросили, поэтому из приложения открываем сайт */}
+        {IS_APP ? <a href={`${SITE}#/auth?mode=reset`} className="link">{t('Забыли пароль?')}</a> : <Link to="/auth?mode=reset" className="link">{t('Забыли пароль?')}</Link>}
       </div>
       <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy}>
         {busy && <Loader2 size={18} className="spin" />} {t('Войти')}
@@ -244,7 +246,7 @@ function UpdateForm() {
 }
 
 // Куда вернуться после входа: только известные страницы сайта (без открытых редиректов)
-const NEXT_PAGES = ['/premium'];
+const NEXT_PAGES = IS_APP ? [] : ['/premium'];
 const safeNext = (params) => (NEXT_PAGES.includes(params.get('next')) ? params.get('next') : null);
 
 const TITLES = { login: t('Вход'), register: t('Создать аккаунт'), reset: t('Восстановление пароля'), update: t('Новый пароль') };

@@ -27,4 +27,10 @@ export default {
   "Страница не найдена": "Page not found",
   "Похоже, такой страницы нет.": "Looks like this page doesn't exist.",
   "На главную": "Go to home page",
+  "Приложение для телефона": "Mobile app",
+  "Приложение NeoDeo работает по тем же правилам, что и сайт. Говорит и распознаёт речь сам телефон: для распознавания iPhone может отправлять звук в Apple, а Android — в Google. Микрофон включается, только когда вы нажимаете на кнопку записи, а камера и фото — только когда вы ставите аватарку. Мы не получаем записи голоса, не следим за вами в других приложениях и не показываем рекламу.": "The NeoDeo app follows the same rules as the website. Your phone does the speaking and the speech recognition itself: for recognition, an iPhone may send audio to Apple and an Android phone to Google. The microphone turns on only when you tap the record button, and the camera and photos only when you set an avatar. We don’t receive voice recordings, don’t track you in other apps and don’t show ads.",
+  "Жалобы и блокировка": "Reports and blocking",
+  "Если вы пожаловались на другого ученика, мы храним вашу жалобу и видим, кто её отправил, — это нужно, чтобы её разобрать. Тот, на кого вы пожаловались или кого заблокировали, об этом не узнаёт.": "If you report another learner, we store your report and can see who sent it — we need this to handle it. The person you report or block isn’t told.",
+  "Как удалить аккаунт": "How to delete your account",
+  "Войдите в аккаунт на сайте или в приложении, откройте «Настройки» → «Данные» → «Удалить аккаунт» и подтвердите. Сразу удаляются почта, имя, фото, прогресс, результаты, друзья и жалобы на вас.": "Sign in on the website or in the app, open Settings → Data → Delete account and confirm. Your email, name, photo, progress, results, friends and reports about you are deleted right away.",
 };

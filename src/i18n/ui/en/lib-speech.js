@@ -6,4 +6,6 @@ export default {
   "Микрофон не найден.": "No microphone found.",
   "Для распознавания речи нужен интернет.": "Speech recognition needs an internet connection.",
   "Запись остановлена.": "Recording stopped.",
+  "Нет доступа к микрофону. Разрешите его для NeoDeo в настройках телефона.": "No access to the microphone. Allow it for NeoDeo in your phone settings.",
+  "Распознавание речи недоступно на этом телефоне.": "Speech recognition isn’t available on this phone.",
 };

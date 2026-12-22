@@ -33,4 +33,5 @@ export default {
   "Получилось похоже": "Sounded similar",
   "Ещё не очень": "Not quite yet",
   "Я произнёс(ла) вслух": "I said it out loud",
+  "Телефон не умеет распознавать речь, но вы можете записать себя и сравнить с образцом.": "This phone can’t recognise speech, but you can record yourself and compare with the example.",
 };

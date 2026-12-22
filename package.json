@@ -12,9 +12,21 @@
     "test:speech": "node scripts/test-speech.mjs",
     "test:bundle": "node scripts/check-bundle.mjs",
     "premium:pack": "node scripts/premium-pack.mjs",
-    "test:webhook": "node scripts/test-webhook.mjs"
+    "test:webhook": "node scripts/test-webhook.mjs",
+    "build:app": "vite build --mode app && node scripts/check-app.mjs"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "9.0.0",
+    "@capacitor-community/text-to-speech": "9.0.0",
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/browser": "9.0.3",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/keyboard": "9.0.0",
+    "@capacitor/share": "9.0.3",
+    "@capacitor/splash-screen": "9.0.3",
     "@fontsource-variable/onest": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.88.0",
@@ -24,6 +36,7 @@
     "react-router": "^8.5.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.2.0",
     "@electric-sql/pglite": "^0.6.1",
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.1"

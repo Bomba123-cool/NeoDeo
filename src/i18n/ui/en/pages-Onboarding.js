@@ -46,4 +46,7 @@ export default {
   "Перейти к тесту": "Go to the test",
   "Начать учиться": "Start learning",
   "Дальше": "Next",
+  "с нуля до A2": "from zero to A2",
+  "Слова с картинками, грамматика на русском, произношение и умное повторение. Бесплатно.": "Words with pictures, grammar in English, pronunciation and smart review. Free.",
+  "с нуля до A2, на русском": "from zero to A2, in English",
 };

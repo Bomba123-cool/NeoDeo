@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { Shuffle, Puzzle, Headphones, Mic, PenLine, Languages, Check, ChevronRight } from 'lucide-react';
 import { useStore } from '../lib/store.js';
-import { LEVELS, LEVEL_IDS, topicsOf, grammarOf, textsOf, levelInfo, SENTENCES, GAPS, CATALOG, isFreeLevel } from '../data/index.js';
+import { LEVELS, LEVEL_IDS, topicsOf, grammarOf, textsOf, levelInfo, SENTENCES, GAPS, CATALOG, isFreeLevel, shownLevel } from '../data/index.js';
 import { PageHeader, Segmented, LevelBadge } from '../components/ui.jsx';
 import { TopicCard } from './Home.jsx';
 import { cx, pl } from '../lib/utils.js';
@@ -11,6 +11,7 @@ import { LANG } from '../data/course.js';
 import { usePlus, PlusBanner, LockedTopicCard, LockedRow, LockedTextCard, PLUS_NAME } from '../components/Plus.jsx';
 import { Spinner } from '../components/ui.jsx';
 import { t } from '../i18n/index.js';
+import { IS_APP } from '../lib/app.js';
 
 export const LEVEL_MODES = [
   { id: 'build', icon: Shuffle, title: t('Составь предложение'), desc: t('Соберите фразу из слов') },
@@ -24,14 +25,14 @@ export const LEVEL_MODES = [
 export default function Learn() {
   const [params, setParams] = useSearchParams();
   const profileLevel = useStore((s) => s.profile.level);
-  const level = LEVEL_IDS.includes(params.get('level')) ? params.get('level') : profileLevel || 'A1';
+  const level = LEVEL_IDS.includes(params.get('level')) ? params.get('level') : shownLevel(profileLevel) || 'A1';
   const s = useStore();
   const { open, waiting } = usePlus();
   const locked = !open && !isFreeLevel(level);
   const lockedTexts = !open ? CATALOG.texts.filter((t) => t.level === level) : [];
   return (
     <div>
-      <PageHeader title={t('Курс')} subtitle={t('Четыре уровня по европейской шкале: от первых слов до свободного общения.')} />
+      <PageHeader title={t('Курс')} subtitle={IS_APP ? t('Начальный и базовый уровни по европейской шкале: от первых слов до простых разговоров.') : t('Четыре уровня по европейской шкале: от первых слов до свободного общения.')} />
       <Segmented
         className="level-seg"
         label={t('Уровень')}
@@ -49,7 +50,7 @@ export default function Learn() {
             </div>
           </div>
 
-          {locked ? (waiting ? <Spinner label={t('Загружаем уроки NeoDeo Plus…')} /> : <LockedLevel level={level} />) : (<>
+          {locked && !IS_APP ? (waiting ? <Spinner label={t('Загружаем уроки NeoDeo Plus…')} /> : <LockedLevel level={level} />) : (<>
           <h3 className="section-title">{t('Словарь')}</h3>
           <div className="topic-grid">{topicsOf(level).map((t) => <TopicCard key={t.id} t={t} s={s} />)}</div>
 
@@ -64,6 +65,7 @@ export default function Learn() {
             ))}
           </div>
 
+          {!IS_APP && <>
           <h3 className="section-title">{t('Тексты и диалоги')}</h3>
           {lockedTexts.length > 0 && <PlusBanner title={t('Тексты и диалоги — в {plus}', { plus: PLUS_NAME })} text={t('Читайте с переводом каждого слова и проверяйте понимание.')} />}
           <div className="text-grid">
@@ -77,6 +79,7 @@ export default function Learn() {
               </Link>
             ))}
           </div>
+          </>}
 
           <h3 className="section-title">{t('Практика уровня')}</h3>
           <p className="muted small">{t('{sentences} и {gaps} с пропусками — задания не повторяются, пока вы не пройдёте все.', { sentences: pl(SENTENCES[level].length, 'предложение', 'предложения', 'предложений'), gaps: pl(GAPS[level].length, 'задание', 'задания', 'заданий') })}</p>

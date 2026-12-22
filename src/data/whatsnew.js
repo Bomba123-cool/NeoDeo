@@ -2,11 +2,13 @@
 // и, если появился новый раздел или функция, — id в NEW (метка «Новое» в меню и на плитках).
 // Метка видна 21 день с даты выхода или пока человек не откроет раздел.
 import { t, fmtDate } from '../i18n/index.js';
+import { IS_APP } from '../lib/app.js';
 
 // «15 декабря» на языке интерфейса (полдень — чтобы часовой пояс не сдвинул день)
 const day = (id) => fmtDate(`${id}T12:00:00`, { day: 'numeric', month: 'long' });
 
-export const NEW = {
+// В первой версии приложения новостей сайта нет
+export const NEW = IS_APP ? {} : {
   plus: '2026-12-15',
   friends: '2026-12-07',
   quests: '2026-12-07',
@@ -15,7 +17,7 @@ export const NEW = {
   unfinished: '2026-12-06',
 };
 
-export const UPDATES = [
+export const UPDATES = IS_APP ? [] : [
   {
     id: '2026-12-15',
     date: day('2026-12-15'),

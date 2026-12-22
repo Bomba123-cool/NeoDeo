@@ -35,4 +35,5 @@ export default {
   "слово|слова|слов": "word|words",
   "урок|урока|уроков": "lesson|lessons",
   "текст|текста|текстов": "text|texts",
+  "Начальный и базовый уровни по европейской шкале: от первых слов до простых разговоров.": "Beginner and elementary levels on the European scale: from first words to simple conversations.",
 };

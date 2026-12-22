@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { backend } from './backend.js';
 import { installPack, packInstalled } from '../data/index.js';
 import { PACK_KEY } from '../data/course.js';
+import { IS_APP } from './app.js';
 
 // Пакет зависит от изучаемого языка и языка объяснений: nl, en, nl-uk, en-uk, nl-en
 const CACHE = `neodeo:plus:${PACK_KEY}`;
@@ -54,6 +55,8 @@ export function refreshPremium(user, { force = false } = {}) {
   running = (async () => {
     try {
       const info = await backend.premiumStatus();
+      // В приложении платных уроков нет. Состояние оплаты нужно только для предупреждения при удалении аккаунта.
+      if (IS_APP) { set({ status: 'free', info: { active: false, subscription: info?.subscription }, userId: user.id }); return; }
       if (!info?.active) {
         // Подписка закончилась, а уроки остались в памяти — убираем их
         if (packInstalled()) { dropCache(); location.reload(); return; }

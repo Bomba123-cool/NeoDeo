@@ -1,0 +1,75 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NeoDeo uses the microphone in pronunciation exercises, when you tap the record button."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NeoDeo включает микрофон в упражнениях на произношение, когда вы нажимаете кнопку записи."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NeoDeo вмикає мікрофон у вправах на вимову, коли ви натискаєте кнопку запису."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NeoDeo recognises your speech to check how you pronounce words and phrases."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NeoDeo распознаёт вашу речь, чтобы проверить произношение слов и фраз."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NeoDeo розпізнає ваше мовлення, щоб перевірити вимову слів і фраз."
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NeoDeo uses the camera only if you take a photo for your profile picture."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NeoDeo использует камеру, только если вы делаете фото для аватарки."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NeoDeo використовує камеру, лише якщо ви робите фото для аватарки."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

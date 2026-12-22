@@ -4,6 +4,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { amsterdamDay, addDays, today } from './utils.js';
 import { t } from '../i18n/index.js';
+import { IS_APP, SITE } from './app.js';
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL;
 const KEY_ = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -14,7 +15,8 @@ export const emailReady = import.meta.env.VITE_EMAIL_READY === 'true' || MODE ==
 // Подключена ли оплата (Polar). Пока нет — на странице NeoDeo Plus работают только промокоды.
 export const paymentsReady = import.meta.env.VITE_PAYMENTS_READY === 'true' || MODE === 'mock';
 
-const siteUrl = () => `${location.origin}${location.pathname}`;
+// Ссылки в письмах ведут на сайт — и когда письмо запросили из приложения
+const siteUrl = () => (IS_APP ? SITE : `${location.origin}${location.pathname}`);
 
 /* ---------- Аватарки ---------- */
 // Значение в профиле: «p:<id>» — готовая картинка, «u:<id пользователя>/<время>.jpg» — своё фото
@@ -34,14 +36,19 @@ export function avatarUrl(avatar) {
 export function humanError(e) {
   const msg = String(e?.message || e || '');
   const code = e?.code || '';
-  if (/promo_invalid/.test(msg)) return t('Такого промокода нет или он уже отключён. Проверьте, нет ли опечатки.');
-  if (/promo_already_used/.test(msg)) return t('Вы уже вводили этот промокод.');
-  if (/promo_exhausted/.test(msg)) return t('Этот промокод уже использовали все, для кого он был создан.');
-  if (/too_many_attempts/.test(msg)) return t('Слишком много попыток ввода промокода. Попробуйте через час.');
-  if (/premium_required/.test(msg)) return t('Этот урок доступен с подпиской NeoDeo Plus.');
-  if (/already_subscribed/.test(msg)) return t('Подписка уже оформлена. Управлять ею можно на странице NeoDeo Plus.');
-  if (/no_customer/.test(msg)) return t('Не нашли оплаченную подписку для этого аккаунта.');
-  if (/payment_unavailable|not_configured/.test(msg)) return t('Оплата сейчас недоступна. Попробуйте позже.');
+  if (!IS_APP) {
+    if (/promo_invalid/.test(msg)) return t('Такого промокода нет или он уже отключён. Проверьте, нет ли опечатки.');
+    if (/promo_already_used/.test(msg)) return t('Вы уже вводили этот промокод.');
+    if (/promo_exhausted/.test(msg)) return t('Этот промокод уже использовали все, для кого он был создан.');
+    if (/too_many_attempts/.test(msg)) return t('Слишком много попыток ввода промокода. Попробуйте через час.');
+    if (/premium_required/.test(msg)) return t('Этот урок доступен с подпиской NeoDeo Plus.');
+    if (/already_subscribed/.test(msg)) return t('Подписка уже оформлена. Управлять ею можно на странице NeoDeo Plus.');
+    if (/no_customer/.test(msg)) return t('Не нашли оплаченную подписку для этого аккаунта.');
+    if (/payment_unavailable|not_configured/.test(msg)) return t('Оплата сейчас недоступна. Попробуйте позже.');
+  }
+  if (/blocked_by_you/.test(msg)) return t('Вы заблокировали этого человека. Сначала разблокируйте его в профиле.');
+  if (/report_limit/.test(msg)) return t('Сегодня вы отправили слишком много жалоб. Попробуйте завтра.');
+  if (/block_limit/.test(msg)) return t('Слишком много заблокированных. Сначала разблокируйте кого-нибудь.');
   if (/user_not_found/.test(msg)) return t('Пользователь с таким именем не найден. Проверьте написание.');
   if (/cannot_friend_self/.test(msg)) return t('Это ваш собственный ник 🙂');
   if (/friend_limit/.test(msg)) return t('Достигнут предел: 200 друзей.');
@@ -108,7 +115,7 @@ function toRow(patch) {
 /* ====================================================================== */
 function supabaseBackend() {
   const sb = createClient(URL_, KEY_, {
-    auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: !IS_APP },
   });
   const rpc = async (fn, args) => {
     const { data, error } = await sb.rpc(fn, args);
@@ -231,6 +238,14 @@ function supabaseBackend() {
     },
     async publicProfile(name) { return rpc('public_profile', { name }); },
 
+    /* ----- Жалобы и блокировка ----- */
+    async blockUser(name) { return rpc('block_user', { name }); },
+    async unblockUser(name) { return rpc('unblock_user', { name }); },
+    async blockedList() { return rpc('blocked_list'); },
+    async reportUser(name, reason, details) { return rpc('report_user', { name, p_reason: reason, p_details: details || null }); },
+    async adminReports() { return rpc('admin_reports_list'); },
+    async adminReportClose(id) { return rpc('admin_report_close', { p_id: id }); },
+
     /* ----- Друзья и вызовы ----- */
     async touchPresence() { return rpc('touch_presence'); },
     async friendsList() { return rpc('friends_list'); },
@@ -252,6 +267,8 @@ function supabaseBackend() {
     /* ----- Подписка NeoDeo Plus ----- */
     async premiumStatus() { return rpc('premium_status'); },
     async premiumPack(lang) { return rpc('premium_pack', { p_lang: lang }); },
+    // В приложении нет ни промокодов, ни оплаты
+    ...(IS_APP ? {} : {
     async redeemPromo(code) {
       const r = await rpc('redeem_promo', { p_code: code });
       if (r?.error) throw new Error(r.error);
@@ -271,6 +288,7 @@ function supabaseBackend() {
     async adminPromoList() { return rpc('admin_promo_list'); },
     async adminPromoCreate(note, days, uses) { return rpc('admin_promo_create', { p_note: note, p_days: days, p_max_uses: uses }); },
     async adminPromoDisable(id) { return rpc('admin_promo_disable', { p_id: id }); },
+    }),
 
     async adminStatus() { return rpc('admin_status'); },
     async mfaState() {
@@ -440,7 +458,7 @@ function mockBackend() {
         .filter((r) => r.xp > 0)
         .sort((a, b) => b.xp - a.xp)
         .map((r, i) => ({ ...r, rank: i + 1, me: r.id === me?.id }));
-      return delay({ rows: rows.slice(0, 50).map(({ id, ...r }) => r), me: rows.find((r) => r.me) || null });
+      return delay({ rows: rows.slice(0, 50).filter((r) => !me?.blocks?.includes(r.id)).map(({ id, ...r }) => r), me: rows.find((r) => r.me) || null });
     },
     async submitChallenge(score, total, ms) {
       const u = need();
@@ -495,17 +513,44 @@ function mockBackend() {
         words: Object.keys(p.progress?.known || {}).length, achievements: Object.keys(p.progress?.achievements || {}),
         ...(() => {
           const me = current();
-          if (!me) return { relation: null, online: null, last_seen: null };
+          if (!me) return { relation: null, blocked: false, online: null, last_seen: null };
           if (me.id === u.id) return { relation: 'self', online: null, last_seen: null };
           const rel = (db.social?.friends || []).find((f) => (f.a === me.id && f.b === u.id) || (f.a === u.id && f.b === me.id));
           const friends = rel?.status === 'accepted';
           const seen = friends && p.show_online !== false ? p.last_seen || null : null;
           return {
+            blocked: !!me.blocks?.includes(u.id),
             relation: friends ? 'friends' : rel?.a === me.id ? 'sent' : rel?.status === 'pending' ? 'incoming' : null,
             online: friends ? !!seen && Date.now() - Date.parse(seen) < 180e3 : null, last_seen: seen,
           };
         })(),
       });
+    },
+
+    /* ----- Жалобы и блокировка ----- */
+    async blockUser(name) {
+      const u = need(); social(u); const t = byName(name);
+      u.blocks = [...new Set([...(u.blocks || []), t.id])];
+      const both = (a, b) => [a, b].includes(u.id) && [a, b].includes(t.id);
+      const S = db.social;
+      S.friends = S.friends.filter((f) => !both(f.a, f.b));
+      S.duels.forEach((d) => { if (d.status === 'pending' && both(d.ch, d.op)) d.status = 'cancelled'; });
+      S.races = S.races.filter((r) => !both(r.creator, r.rival));
+      save(); return delay();
+    },
+    async unblockUser(name) { const u = need(); const t = byName(name); u.blocks = (u.blocks || []).filter((x) => x !== t.id); save(); return delay(); },
+    async blockedList() { const u = need(); return delay((u.blocks || []).map((id) => ({ username: db.users.find((x) => x.id === id)?.profile.username })).filter((x) => x.username)); },
+    async reportUser(name, reason, details) {
+      const u = need(); const t = byName(name);
+      db.reports = [...(db.reports || []), { id: Date.now(), at: new Date().toISOString(), reason, details, target: t.id, target_name: t.profile.username, target_avatar: t.profile.avatar || null, now_name: t.profile.username, reporter: u.profile.username }];
+      save(); return delay();
+    },
+    async adminReports() { adminGuard(); return delay(db.reports || []); },
+    async adminReportClose(id) {
+      const me = adminGuard(); const r = (db.reports || []).find((x) => x.id === id);
+      if (!r) throw err('not_found');
+      db.reports = db.reports.filter((x) => x.id !== id);
+      logAction(me, 'report_close', { profile: { username: r.target_name } }); return delay();
     },
 
     /* ----- Друзья и вызовы (у тестовых пользователей есть друзья, заявка и дуэль; боты отвечают сами) ----- */
@@ -541,7 +586,7 @@ function mockBackend() {
     },
     async friendSuggestions() {
       const u = need(); social(u);
-      const taken = new Set(db.social.friends.filter((f) => f.a === u.id || f.b === u.id).flatMap((f) => [f.a, f.b]));
+      const taken = new Set([...(u.blocks || []), ...db.social.friends.filter((f) => f.a === u.id || f.b === u.id).flatMap((f) => [f.a, f.b])]);
       return delay(db.users.filter((x) => x.id !== u.id && !taken.has(x.id) && x.profile.xp > 0).slice(0, 8)
         .map((x) => ({ id: x.id, username: x.profile.username, avatar: x.profile.avatar || null, level: x.profile.level, xp: x.profile.xp })));
     },
@@ -550,6 +595,7 @@ function mockBackend() {
       const t = db.users.find((x) => x.profile.username.toLowerCase() === String(name).trim().toLowerCase());
       if (!t) throw err('user_not_found');
       if (t.id === u.id) throw err('cannot_friend_self');
+      if (u.blocks?.includes(t.id)) throw err('blocked_by_you');
       const S = db.social;
       const rel = S.friends.find((f) => (f.a === u.id && f.b === t.id) || (f.a === t.id && f.b === u.id));
       if (rel?.status === 'accepted') return delay({ status: 'friends' });
@@ -759,6 +805,12 @@ function mockBackend() {
     },
   };
 
+  function byName(name) {
+    const u = db.users.find((x) => x.profile.username.toLowerCase() === String(name).trim().toLowerCase());
+    if (!u) throw err('user_not_found');
+    if (u.id === current()?.id) throw err('cannot_target_self');
+    return u;
+  }
   function adminGuard() {
     const u = need();
     if (!u.email.startsWith('admin@') || localStorage.getItem(`${SESSION}:aal`) !== u.id) throw err('forbidden');
@@ -787,6 +839,7 @@ function offBackend() {
     usernameAvailable: off, signUp: off, signIn: off, signOut: async () => {}, resendConfirmation: off,
     resetPassword: off, updatePassword: off, updateEmail: off, loadProfile: async () => null, saveProfile: async () => {},
     grantXp: off, leaderboard: off, submitChallenge: off, challengeBoard: off, deleteAccount: off, unsubscribe: off,
+    blockUser: off, unblockUser: off, blockedList: async () => [], reportUser: off, adminReports: off, adminReportClose: off,
     uploadAvatar: off, setAvatar: off, publicProfile: off, adminStatus: async () => ({ admin: false, aal: 'aal1' }), mfaState: off,
     mfaEnroll: off, mfaVerify: off, adminStats: off, adminUsers: off, adminLog: off, adminBan: off, adminClearAvatar: off, adminDelete: off,
     touchPresence: async () => null, friendsList: off, friendSuggestions: off, friendRequest: off, friendRespond: off, friendRemove: off,

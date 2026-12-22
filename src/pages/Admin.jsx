@@ -2,7 +2,7 @@
 // Все проверки прав — на сервере (функции admin_* требуют вход с кодом 2FA).
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { ShieldCheck, ShieldAlert, Search, Users, UserPlus, Activity, Sparkles, Image, Ban, Trash2, RotateCcw, ScrollText, Copy, Bell, LockOpen, Gift } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, Search, Users, UserPlus, Activity, Sparkles, Image, Ban, Trash2, RotateCcw, ScrollText, Copy, Bell, LockOpen, Gift, Flag, Check } from 'lucide-react';
 import { PageHeader, Spinner, Empty, Modal, LevelBadge } from '../components/ui.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 import { useAuth } from '../lib/auth.jsx';
@@ -12,7 +12,8 @@ import { cx, debounce } from '../lib/utils.js';
 
 const PAGE = 30;
 const BANS = [{ h: 24, label: '24 часа' }, { h: 168, label: '7 дней' }, { h: 720, label: '30 дней' }, { h: 876000, label: 'Навсегда' }];
-const ACTIONS = { delete: 'удалил(а) аккаунт', ban: 'заблокировал(а)', unban: 'разблокировал(а)', clear_avatar: 'убрал(а) аватарку у', promo_create: 'создал(а) промокод', promo_disable: 'отключил(а) промокод' };
+const ACTIONS = { delete: 'удалил(а) аккаунт', ban: 'заблокировал(а)', unban: 'разблокировал(а)', clear_avatar: 'убрал(а) аватарку у', promo_create: 'создал(а) промокод', promo_disable: 'отключил(а) промокод', report_close: 'разобрал(а) жалобу на' };
+const REASONS = { name: 'Имя', photo: 'Фото', cheating: 'Накрутка опыта', other: 'Другое' };
 const PROMO_DAYS = [{ v: 30, label: '30 дней' }, { v: 90, label: '3 месяца' }, { v: 365, label: '1 год' }, { v: 0, label: 'Навсегда' }];
 const prettyCode = (c) => `${c.slice(0, 3)}-${c.slice(3, 7)}-${c.slice(7)}`;
 
@@ -163,6 +164,8 @@ function Dashboard() {
         ))}
       </div>
 
+      <Reports onOpen={(name) => { setQ(name); setQuery(name); }} />
+
       <div className="admin-search">
         <Search size={18} />
         <input className="input" type="search" placeholder="Поиск по имени или почте" value={q} maxLength={100}
@@ -287,6 +290,39 @@ function UserModal({ user: u, onClose, onDone }) {
         {err && <p className={cx('field-err')} role="alert">{err}</p>}
       </div>
     </Modal>
+  );
+}
+
+/* ---------- Жалобы учеников ---------- */
+// «Найти» показывает человека в списке ниже: там можно убрать фото, заблокировать или удалить
+function Reports({ onOpen }) {
+  const [list, setList] = useState([]);
+  const [busy, setBusy] = useState(null);
+  const load = useCallback(() => backend.adminReports().then(setList).catch(() => setList([])), []);
+  useEffect(() => { load(); }, [load]);
+  const close = async (r) => {
+    setBusy(r.id);
+    try { await backend.adminReportClose(r.id); toast('Жалоба разобрана'); await load(); } catch (e) { toast(humanError(e), { kind: 'error' }); }
+    setBusy(null);
+  };
+  if (!list.length) return null;
+  return (
+    <>
+      <h3 className="section-title"><Flag size={18} /> Жалобы: {list.length}</h3>
+      <div className="board">
+        {list.map((r) => (
+          <div key={r.id} className="board-row">
+            <Avatar name={r.target_name} avatar={r.target_avatar} size={38} />
+            <span className="grow small">
+              <b>{r.target_name}</b>{r.now_name && r.now_name !== r.target_name ? ` (теперь ${r.now_name})` : ''} — {REASONS[r.reason] || r.reason}{r.details ? `: ${r.details}` : ''}
+              <span className="muted small block">{fmt(r.at)} · от {r.reporter || 'удалённого аккаунта'}</span>
+            </span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpen(r.now_name || r.target_name)}><Search size={15} /> Найти</button>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy === r.id} onClick={() => close(r)}><Check size={15} /> Разобрано</button>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 

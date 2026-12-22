@@ -2,7 +2,7 @@
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { motion } from 'motion/react';
 import { Check, ChevronRight, Lightbulb, ArrowRight, ArrowLeft } from 'lucide-react';
-import { GRAMMAR, GRAMMAR_BY_ID, LEVELS, LEVEL_IDS, grammarOf, CATALOG, isFreeLevel, lockedGrammar } from '../data/index.js';
+import { GRAMMAR, GRAMMAR_BY_ID, LEVELS, LEVEL_IDS, grammarOf, CATALOG, isFreeLevel, lockedGrammar, shownLevel } from '../data/index.js';
 import { usePlus, PlusBanner, PlusGate, LockedRow, PLUS_NAME } from '../components/Plus.jsx';
 import { useStore, markDone } from '../lib/store.js';
 import { PageHeader, Segmented, Rich, SpeakButton, LevelBadge } from '../components/ui.jsx';
@@ -16,7 +16,7 @@ export function GrammarList() {
   const [params, setParams] = useSearchParams();
   const profileLevel = useStore((s) => s.profile.level);
   const done = useStore((s) => s.done);
-  const level = LEVEL_IDS.includes(params.get('level')) ? params.get('level') : profileLevel || 'A1';
+  const level = LEVEL_IDS.includes(params.get('level')) ? params.get('level') : shownLevel(profileLevel) || 'A1';
   const total = GRAMMAR.filter((g) => done[`grammar:${g.id}`]).length;
   const { open, waiting } = usePlus();
   const locked = open ? [] : CATALOG.grammar.filter((g) => g.level === level);

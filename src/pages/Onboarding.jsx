@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Sprout, GraduationCap, ListChecks, Bell, Mail, Check } from 'lucide-react';
 import { GOALS, DAILY_GOALS, LEVELS, WORDS, GRAMMAR } from '../data/index.js';
+import { IS_APP } from '../lib/app.js';
 import { useStore, updateProfile, setOnboarded } from '../lib/store.js';
 import { accountsEnabled, emailReady } from '../lib/backend.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -70,8 +71,8 @@ export default function Onboarding() {
               <div className="onb-welcome">
                 <div className="onb-ui-lang"><UiLangChoice /></div>
                 <motion.div className="onb-logo" initial={{ scale: 0.6, rotate: -12, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>N</motion.div>
-                <h1>{t('Языки — {accent}', { accent: <span className="accent-text">{t('с нуля до B2')}</span> })}</h1>
-                <p className="lead muted">{t('Слова с картинками, грамматика на русском, живые тексты, произношение и умное повторение. Бесплатно.')}</p>
+                <h1>{t('Языки — {accent}', { accent: <span className="accent-text">{IS_APP ? t('с нуля до A2') : t('с нуля до B2')}</span> })}</h1>
+                <p className="lead muted">{IS_APP ? t('Слова с картинками, грамматика на русском, произношение и умное повторение. Бесплатно.') : t('Слова с картинками, грамматика на русском, живые тексты, произношение и умное повторение. Бесплатно.')}</p>
                 <div className="onb-features">
                   <span>📚 {t('{n}+ слов', { n: Math.floor(WORDS.length / 100) * 100 })}</span><span>🧩 {t('{n} уроков грамматики', { n: GRAMMAR.length })}</span><span>🎧 {t('Аудирование и речь')}</span><span>🔁 {t('Интервальное повторение')}</span>
                 </div>
@@ -80,7 +81,7 @@ export default function Onboarding() {
                   {Object.values(COURSES).map((c) => (
                     <motion.button key={c.id} type="button" whileTap={{ scale: 0.97 }} className="choice-card onb-lang" onClick={() => pickLang(c.id)}>
                       <span className="onb-lang-flag" aria-hidden="true">{c.flag}</span>
-                      <span><b>{c.name}</b><span className="muted small block">{t('с нуля до B2, на русском')}</span></span>
+                      <span><b>{c.name}</b><span className="muted small block">{IS_APP ? t('с нуля до A2, на русском') : t('с нуля до B2, на русском')}</span></span>
                       <ArrowRight size={18} />
                     </motion.button>
                   ))}

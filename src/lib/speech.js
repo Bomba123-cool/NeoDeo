@@ -1,11 +1,13 @@
 // Озвучка (speechSynthesis), распознавание речи и запись своего голоса
 import { COURSE } from '../data/course.js';
 import { t } from '../i18n/index.js';
+import { IS_APP } from './app.js';
+import { nativeSpeech } from './native.js';   // голос телефона — только в приложении
 
 const BCP = COURSE.speech;                 // nl-NL или en-GB
 const PREFIX = BCP.slice(0, 2);
 
-const hasTTS = typeof window !== 'undefined' && 'speechSynthesis' in window;
+const hasTTS = !nativeSpeech && typeof window !== 'undefined' && 'speechSynthesis' in window;
 let voices = [];
 const listeners = new Set();
 
@@ -14,12 +16,15 @@ function loadVoices() {
   voices = speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().replace('_', '-').startsWith(PREFIX));
   listeners.forEach((fn) => fn(voices));
 }
+if (nativeSpeech) {
+  nativeSpeech.voices(PREFIX).then((list) => { voices = list; listeners.forEach((fn) => fn(voices)); }).catch(() => {});
+}
 if (hasTTS) {
   loadVoices();
   speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
 }
 
-export const canSpeak = hasTTS;
+export const canSpeak = hasTTS || !!nativeSpeech;
 export const getVoices = () => voices;
 export function onVoices(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
@@ -38,7 +43,14 @@ function pickVoice() {
   return voices.find((v) => v.lang?.replace('_', '-') === BCP) || voices.find((v) => /en-US/.test(v.lang) && PREFIX === 'en') || voices[0] || null;
 }
 
+// Голос телефона: без выбранного голоса система берёт свой голос для этого языка
+async function speakNative(text, rate) {
+  const voice = conf.voice ? voices.find((v) => v.voiceURI === conf.voice)?.index : undefined;
+  try { await nativeSpeech.speak({ text, lang: BCP, rate, voice }); return true; } catch { return false; }
+}
+
 export function speak(text, { rate, slow = false } = {}) {
+  if (nativeSpeech && text) return speakNative(text, rate ?? (slow ? Math.max(0.5, conf.rate - 0.3) : conf.rate));
   return new Promise((resolve) => {
     if (!hasTTS || !text) return resolve(false);
     speechSynthesis.cancel();
@@ -55,14 +67,16 @@ export function speak(text, { rate, slow = false } = {}) {
     speechSynthesis.speak(u);
   });
 }
-export const stopSpeaking = () => { if (hasTTS) speechSynthesis.cancel(); };
+export const stopSpeaking = () => { if (nativeSpeech) nativeSpeech.stop(); else if (hasTTS) speechSynthesis.cancel(); };
 
 /* ---------- Распознавание речи ---------- */
 const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-export const canRecognize = !!SR;
+export let canRecognize = nativeSpeech ? true : !!SR && !IS_APP;
+nativeSpeech?.canRecognize().then((ok) => { canRecognize = ok; });
 export const canRecord = typeof navigator !== 'undefined' && !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
 export function recognize({ onInterim } = {}) {
+  if (nativeSpeech) return nativeSpeech.recognize({ lang: BCP, onInterim });
   let rec;
   const promise = new Promise((resolve, reject) => {
     rec = new SR();
@@ -86,8 +100,8 @@ export function recognize({ onInterim } = {}) {
 }
 
 export const SR_ERRORS = {
-  'not-allowed': t('Нет доступа к микрофону. Разрешите его в настройках браузера.'),
-  'service-not-allowed': t('Распознавание речи недоступно в этом браузере.'),
+  'not-allowed': IS_APP ? t('Нет доступа к микрофону. Разрешите его для NeoDeo в настройках телефона.') : t('Нет доступа к микрофону. Разрешите его в настройках браузера.'),
+  'service-not-allowed': IS_APP ? t('Распознавание речи недоступно на этом телефоне.') : t('Распознавание речи недоступно в этом браузере.'),
   'no-speech': t('Ничего не слышно. Попробуйте говорить громче и ближе к микрофону.'),
   'audio-capture': t('Микрофон не найден.'),
   network: t('Для распознавания речи нужен интернет.'),

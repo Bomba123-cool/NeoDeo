@@ -43,4 +43,7 @@ export default {
   "Сессия истекла. Войдите снова.": "Your session has expired. Please sign in again.",
   "Введите код из приложения для кодов: без него пароль и почту сменить нельзя.": "Enter the code from your authenticator app: the password and email can’t be changed without it.",
   "Что-то пошло не так. Попробуйте ещё раз.": "Something went wrong. Please try again.",
+  "Вы заблокировали этого человека. Сначала разблокируйте его в профиле.": "You’ve blocked this person. Unblock them in their profile first.",
+  "Сегодня вы отправили слишком много жалоб. Попробуйте завтра.": "You’ve sent too many reports today. Try again tomorrow.",
+  "Слишком много заблокированных. Сначала разблокируйте кого-нибудь.": "You’ve blocked too many people. Unblock someone first.",
 };

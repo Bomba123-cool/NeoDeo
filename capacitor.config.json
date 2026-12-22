@@ -1,0 +1,30 @@
+{
+  "appId": "nl.neodeo.app",
+  "appName": "NeoDeo",
+  "webDir": "dist-app",
+  "backgroundColor": "#16171c",
+  "loggingBehavior": "debug",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    },
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 5000,
+      "launchFadeOutDuration": 200,
+      "backgroundColor": "#16171c",
+      "showSpinner": false
+    },
+    "Keyboard": {
+      "resize": "native"
+    }
+  }
+}

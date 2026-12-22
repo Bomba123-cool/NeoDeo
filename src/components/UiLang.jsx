@@ -7,15 +7,17 @@ import { UI, UI_LANGS, UI_LANG, t } from '../i18n/index.js';
 import { switchUi } from '../lib/store.js';
 import { Segmented } from './ui.jsx';
 import { cx } from '../lib/utils.js';
+import { IS_APP } from '../lib/app.js';
 
 const LIST = Object.values(UI_LANGS);
+const TITLE = IS_APP ? t('Язык приложения') : t('Язык сайта');
 
 // Кнопки-переключатель (настройки, первый экран)
 export function UiLangChoice({ className, onPick }) {
   return (
     <Segmented
       className={className}
-      label={t('Язык сайта')}
+      label={TITLE}
       value={UI}
       onChange={(v) => { onPick?.(v); switchUi(v, window.location.hash); }}
       options={LIST.map((l) => ({ value: l.id, label: <><span aria-hidden="true">{l.flag}</span> <span lang={l.id}>{l.name}</span></> }))}
@@ -27,7 +29,7 @@ export function UiLangChoice({ className, onPick }) {
 export function UiLangOptions({ onPick }) {
   return (
     <>
-      <span className="lang-menu-title muted small">{t('Язык сайта')}</span>
+      <span className="lang-menu-title muted small">{TITLE}</span>
       {LIST.map((l) => (
         <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === UI} lang={l.id} className={cx('lang-opt', l.id === UI && 'on')}
           onClick={() => { onPick?.(); switchUi(l.id, window.location.hash); }}>
@@ -53,7 +55,7 @@ export function UiLangMenu({ compact }) {
   return (
     <div className={cx('lang-switch ui-lang', compact && 'compact')}>
       <button type="button" className="lang-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        title={t('Язык сайта')} aria-label={`${t('Язык сайта')}: ${UI_LANG.name}`}>
+        title={TITLE} aria-label={`${TITLE}: ${UI_LANG.name}`}>
         <Languages size={16} aria-hidden="true" />
         <span>{compact ? UI_LANG.short : UI_LANG.name}</span>
         <ChevronDown size={15} />

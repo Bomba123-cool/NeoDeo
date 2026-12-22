@@ -31,6 +31,8 @@ import Onboarding from './pages/Onboarding.jsx';
 import { Unsubscribe, Privacy, NotFound } from './pages/Misc.jsx';
 import { COURSE } from './data/course.js';
 import { t } from './i18n/index.js';
+import { IS_APP } from './lib/app.js';
+import { startNative } from './lib/native.js';
 
 document.title = t('NeoDeo — {course} по-русски', { course: COURSE.acc });
 
@@ -71,10 +73,12 @@ const router = createHashRouter([
           { path: 'topic/:id', element: <Topic /> },
           { path: 'grammar', element: <GrammarList /> },
           { path: 'grammar/:id', element: <GrammarLesson /> },
-          { path: 'texts', element: <TextList /> },
-          { path: 'texts/:id', element: <TextReader /> },
-          { path: 'music', element: <MusicList /> },
-          { path: 'music/:id', element: <SongPage /> },
+          ...(IS_APP ? [] : [
+            { path: 'texts', element: <TextList /> },
+            { path: 'texts/:id', element: <TextReader /> },
+            { path: 'music', element: <MusicList /> },
+            { path: 'music/:id', element: <SongPage /> },
+          ]),
           { path: 'review', element: <Review /> },
           { path: 'unfinished', element: <Unfinished /> },
           { path: 'friends', element: <Friends /> },
@@ -83,8 +87,10 @@ const router = createHashRouter([
           { path: 'profile', element: <Profile /> },
           { path: 'settings', element: <Settings /> },
           { path: 'privacy', element: <Privacy /> },
-          { path: 'premium', element: <Premium /> },
-          { path: 'admin', element: <Admin /> },
+          ...(IS_APP ? [] : [
+            { path: 'premium', element: <Premium /> },
+            { path: 'admin', element: <Admin /> },
+          ]),
           { path: '*', element: <NotFound /> },
         ],
       },
@@ -95,8 +101,10 @@ const router = createHashRouter([
           { path: 'topic/:id/:mode', element: <TopicPractice /> },
           { path: 'practice/:level/:mode', element: <Practice /> },
           { path: 'grammar/:id/practice', element: <GrammarPractice /> },
-          { path: 'texts/:id/quiz', element: <TextQuiz /> },
-          { path: 'music/:id/practice', element: <SongPractice /> },
+          ...(IS_APP ? [] : [
+            { path: 'texts/:id/quiz', element: <TextQuiz /> },
+            { path: 'music/:id/practice', element: <SongPractice /> },
+          ]),
           { path: 'review/session', element: <ReviewSession /> },
           { path: 'review/practice', element: <ReviewPractice /> },
           { path: 'test', element: <Placement /> },
@@ -118,6 +126,8 @@ const router = createHashRouter([
     ],
   },
 ]);
+
+if (IS_APP) startNative();
 
 // Пока принимается прогресс со старого адреса, приложение не запускаем: после записи страница перезагрузится
 if (!moving) createRoot(document.getElementById('root')).render(

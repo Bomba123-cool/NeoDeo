@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-app/
 .env
 .env.*
 !.env.example
@@ -14,3 +15,6 @@ coverage/
 
 # Платная часть курса для загрузки на сервер (npm run premium:pack)
 .premium/
+
+# Рекламные ролики (локально)
+promo/

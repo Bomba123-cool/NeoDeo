@@ -66,7 +66,7 @@ await db.exec(`
   grant execute on function storage.foldername(text) to anon, authenticated, service_role;
 `);
 
-for (const file of ['0001_init.sql', '0003_avatars_admin.sql', '0004_social.sql', '0005_premium.sql', '0006_ui_languages.sql']) {
+for (const file of ['0001_init.sql', '0003_avatars_admin.sql', '0004_social.sql', '0005_premium.sql', '0006_ui_languages.sql', '0007_moderation.sql']) {
   try {
     await db.exec(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
     ok(`миграция ${file} применяется`);
@@ -609,6 +609,65 @@ check('удаление аккаунта стирает промокоды по�
 check('подписка удалённого аккаунта остаётся без владельца', one(await db.query(`select count(*)::int as n from private.subscriptions where id = 'sub_1' and user_id is null`)).n === 1);
 check('новые функции подписки недоступны гостю',
   !(await privCheck0('anon', 'public.redeem_promo(text)')) && !(await privCheck0('anon', 'public.admin_promo_create(text,integer,integer)')) && !(await privCheck0('authenticated', 'private.premium_until(uuid)')));
+
+// ---------- Жалобы и блокировка ----------
+const M1 = await signUp('mod1@example.test', { username: 'Mod_one' });
+const M2 = await signUp('mod2@example.test', { username: 'Mod_two' });
+const M3 = await signUp('mod3@example.test', { username: 'Mod_three' });
+await db.query(`update public.profiles set xp = 50, last_day = current_date where id = any($1::uuid[])`, [[M1, M2, M3]]);
+await as('authenticated', M1, `select public.friend_request('Mod_two')`);
+await as('authenticated', M2, `select public.friend_request('Mod_one')`);
+await as('authenticated', M1, `select public.duel_create($1, 'nl', 'A1', 7, 5, 9000)`, [M2]);
+await as('authenticated', M1, `select public.race_create($1)`, [M2]);
+await as('authenticated', M2, `select public.block_user(' mod_ONE ')`);
+const pair = async (q) => one(await db.query(q, [M1, M2])).n;
+check('блокировка заканчивает дружбу', (await pair('select count(*)::int as n from public.friendships where requester in ($1,$2) and addressee in ($1,$2)')) === 0);
+check('блокировка отменяет дуэль и гонку',
+  (await pair(`select count(*)::int as n from public.duels where status = 'pending' and challenger in ($1,$2) and opponent in ($1,$2)`)) === 0
+  && (await pair('select count(*)::int as n from public.races where creator in ($1,$2) and rival in ($1,$2)')) === 0);
+check('заблокированный думает, что заявка отправлена', (await val('authenticated', M1, `select public.friend_request('Mod_two') as v`)).status === 'sent');
+check('но заявка не создаётся', (await pair('select count(*)::int as n from public.friendships where requester in ($1,$2) and addressee in ($1,$2)')) === 0);
+await fails('заблокировавший сначала должен разблокировать', 'authenticated', M2, `select public.friend_request('Mod_one')`, [], /blocked_by_you/);
+const names = async (uid, fn) => (await val('authenticated', uid, `select public.${fn} as v`)).rows.map((x) => x.username);
+check('заблокированный пропал из рейтинга у того, кто заблокировал', !(await names(M2, "leaderboard('all')")).includes('Mod_one') && (await names(M2, "leaderboard('all')")).includes('Mod_three'));
+check('у остальных рейтинг прежний', (await names(M3, "leaderboard('all')")).includes('Mod_one') && (await names(M1, "leaderboard('all')")).includes('Mod_two'));
+check('в подсказках друзей нет ни того, ни другого',
+  !(await val('authenticated', M1, 'select public.friend_suggestions() as v')).some((x) => x.username === 'Mod_two')
+  && !(await val('authenticated', M2, 'select public.friend_suggestions() as v')).some((x) => x.username === 'Mod_one'));
+check('в профиле видно только свою блокировку', (await val('authenticated', M2, `select public.public_profile('Mod_one') as v`)).blocked === true
+  && (await val('authenticated', M1, `select public.public_profile('Mod_two') as v`)).blocked === false);
+check('список заблокированных — только свой', (await val('authenticated', M2, 'select public.blocked_list() as v')).map((x) => x.username).join() === 'Mod_one'
+  && (await val('authenticated', M1, 'select public.blocked_list() as v')).length === 0);
+await as('authenticated', M1, `select public.unblock_user('Mod_two')`);
+check('чужую блокировку снять нельзя', (await val('authenticated', M2, 'select public.blocked_list() as v')).length === 1);
+await as('authenticated', M2, `select public.unblock_user('Mod_one')`);
+check('после разблокировки заявка снова доходит', (await val('authenticated', M1, `select public.friend_request('Mod_two') as v`)).status === 'sent'
+  && (await pair('select count(*)::int as n from public.friendships where requester in ($1,$2) and addressee in ($1,$2)')) === 1);
+await fails('себя заблокировать нельзя', 'authenticated', M1, `select public.block_user('Mod_one')`, [], /cannot_target_self/);
+
+await succeeds('жалоба отправляется', 'authenticated', M1, `select public.report_user('mod_two', 'photo', $1)`, ['  плохое фото  ']);
+await as('authenticated', M1, `select public.report_user('Mod_two', 'photo')`);
+check('повторная жалоба не дублируется', one(await db.query('select count(*)::int as n from private.reports')).n === 1);
+await fails('жалоба с неизвестной причиной', 'authenticated', M1, `select public.report_user('Mod_two', 'x')`, [], /bad_reason/);
+await fails('жалоба на себя', 'authenticated', M1, `select public.report_user('Mod_one', 'name')`, [], /cannot_target_self/);
+await fails('гость не может жаловаться', 'anon', null, `select public.report_user('Mod_two', 'name')`, [], /permission denied/);
+await fails('гость не может блокировать', 'anon', null, `select public.block_user('Mod_two')`, [], /permission denied/);
+await fails('жалобы напрямую не читаются', 'authenticated', M1, 'select * from private.reports', [], /permission denied/);
+await fails('блокировки напрямую не читаются', 'authenticated', M1, 'select * from private.blocks', [], /permission denied/);
+await fails('ученик не видит список жалоб', 'authenticated', M2, 'select public.admin_reports_list()', [], /forbidden/);
+await fails('админ без кода 2FA не видит жалобы', 'authenticated', ADM, 'select public.admin_reports_list()', [], /forbidden/);
+AAL = 'aal2';
+const reps = await val('authenticated', ADM, 'select public.admin_reports_list() as v');
+check('админ видит жалобу', reps.length === 1 && reps[0].target_name === 'Mod_two' && reps[0].details === 'плохое фото' && reps[0].reporter === 'Mod_one', JSON.stringify(reps));
+await as('authenticated', ADM, 'select public.admin_report_close($1)', [reps[0].id]);
+check('разобранная жалоба уходит из списка', (await val('authenticated', ADM, 'select public.admin_reports_list() as v')).length === 0);
+AAL = 'aal1';
+await db.query(`insert into private.reports (reporter, target, reason, target_name) select $1, $2, 'other', 'Mod_two' from generate_series(1, 20)`, [M3, M2]);
+await fails('не больше 20 жалоб в сутки', 'authenticated', M3, `select public.report_user('Mod_one', 'name')`, [], /report_limit/);
+check('старые функции без проверки блокировок закрыты',
+  !(await privCheck0('authenticated', 'private.friend_request(text)')) && !(await privCheck0('authenticated', 'private.leaderboard(text)')) && !(await privCheck0('anon', 'private.public_profile(text)')));
+await as('authenticated', M2, 'select public.delete_account()');
+check('удаление аккаунта убирает жалобы на него', one(await db.query('select count(*)::int as n from private.reports where target = $1', [M2])).n === 0);
 
 const privDefiners = (await db.query(`
   select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace

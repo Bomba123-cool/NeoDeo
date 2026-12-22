@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
-import { Sun, Moon, Monitor, Palette, Type, Volume2, Bell, User, Database, Download, Trash2, RotateCcw, KeyRound, Mail, LogOut, Check, ShieldCheck, ImagePlus } from 'lucide-react';
+import { Sun, Moon, Monitor, Palette, Type, Volume2, Bell, User, Database, Download, Trash2, RotateCcw, KeyRound, Mail, LogOut, Check, ShieldCheck, ImagePlus, X } from 'lucide-react';
 import { Avatar } from '../components/Avatar.jsx';
 import { AvatarPicker } from '../components/AvatarPicker.jsx';
 import { useStore, updateSettings, updateProfile, resetProgress, getState, switchLanguage, DEFAULT_SETTINGS } from '../lib/store.js';
@@ -12,7 +12,9 @@ import { backend, accountsEnabled, emailReady, humanError } from '../lib/backend
 import { PageHeader, Segmented, Switch, Modal, LevelBadge } from '../components/ui.jsx';
 import { getVoices, onVoices, speak, canSpeak } from '../lib/speech.js';
 import { checkUsername, checkEmail, passwordScore } from '../lib/validate.js';
-import { LEVELS, DAILY_GOALS } from '../data/index.js';
+import { LEVELS, DAILY_GOALS, shownLevel } from '../data/index.js';
+import { IS_APP } from '../lib/app.js';
+import { shareFile } from '../lib/native.js';
 import { toast } from '../lib/toast.js';
 import { usePremium } from '../lib/premium.js';
 import { cx } from '../lib/utils.js';
@@ -38,6 +40,34 @@ function OnlineSwitch({ initial }) {
     setBusy(false);
   };
   return <Switch checked={on} disabled={busy} onChange={change} label={t('Статус в сети')} />;
+}
+
+// Кого человек заблокировал; если никого — строки нет
+function BlockedRow() {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    backend.blockedList().then((l) => alive && setList(l || [])).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const unblock = async (name) => {
+    try {
+      await backend.unblockUser(name);
+      setList((l) => l.filter((x) => x.username !== name));
+      toast(t('{name} больше не заблокирован(а)', { name }), { kind: 'success' });
+    } catch (e) { toast(humanError(e), { kind: 'error' }); }
+  };
+  if (!list.length) return null;
+  return (
+    <Row title={t('Заблокированные')} desc={t('Они не могут звать вас в друзья, и вы не видите их в рейтинге')} wide>
+      <div className="row gap-s wrap">
+        {list.map((x) => (
+          <button key={x.username} type="button" className="btn btn-secondary btn-sm" onClick={() => unblock(x.username)}
+            aria-label={t('Разблокировать {name}', { name: x.username })}>{x.username} <X size={15} /></button>
+        ))}
+      </div>
+    </Row>
+  );
 }
 
 function Row({ title, desc, children, wide }) {
@@ -67,7 +97,7 @@ export default function Settings() {
   const [modal, setModal] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
-    if (!user) { setIsAdmin(false); return undefined; }
+    if (!user || IS_APP) { setIsAdmin(false); return undefined; }
     let alive = true;
     backend.adminStatus().then((st) => alive && setIsAdmin(!!st?.admin)).catch(() => {});
     return () => { alive = false; };
@@ -75,10 +105,13 @@ export default function Settings() {
 
   const set = (patch) => updateSettings(patch);
   const exportData = () => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), account: user ? { email: user.email, username: profile?.username } : null, data: getState() }, null, 2)], { type: 'application/json' });
+    const name = `neodeo-${new Date().toISOString().slice(0, 10)}.json`;
+    const json = JSON.stringify({ exportedAt: new Date().toISOString(), account: user ? { email: user.email, username: profile?.username } : null, data: getState() }, null, 2);
+    if (shareFile) { shareFile(name, json).catch((e) => toast(humanError(e), { kind: 'error' })); return; }
+    const blob = new Blob([json], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `neodeo-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -127,7 +160,7 @@ export default function Settings() {
       </Section>
 
       <Section icon={Type} title={t('Обучение')}>
-        <Row title={t('Язык сайта')} desc={t('Язык меню и объяснений: переводы слов, грамматика, задания')}>
+        <Row title={IS_APP ? t('Язык приложения') : t('Язык сайта')} desc={t('Язык меню и объяснений: переводы слов, грамматика, задания')}>
           <UiLangChoice />
         </Row>
         {Object.keys(COURSES).length > 1 && (
@@ -136,7 +169,7 @@ export default function Settings() {
         </Row>
         )}
         <Row title={t('Мой уровень')} desc={t('Подстраивает главную и курс')}>
-          <Segmented value={p.level || 'A1'} onChange={(v) => updateProfile({ level: v })} label={t('Уровень')} options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
+          <Segmented value={shownLevel(p.level) || 'A1'} onChange={(v) => updateProfile({ level: v })} label={t('Уровень')} options={LEVELS.map((l) => ({ value: l.id, label: l.id }))} />
         </Row>
         <Row title={t('Цель дня')} desc={DAILY_GOALS.find((g) => g.xp === p.dailyGoal)?.desc}>
           <Segmented value={p.dailyGoal} onChange={(v) => updateProfile({ dailyGoal: v })} label={t('Цель дня')} options={DAILY_GOALS.map((g) => ({ value: g.xp, label: `${g.xp} XP` }))} />
@@ -208,6 +241,7 @@ export default function Settings() {
               <Row title={t('Показывать друзьям, что я в сети')} desc={t('Друзья видят «в сети» и когда вы заходили в последний раз. Остальным это не видно никогда')}>
                 <OnlineSwitch initial={profile?.showOnline !== false} />
               </Row>
+              <BlockedRow />
               <Row title={t('Имя пользователя')} desc={t('Видно в рейтинге')}><AccountField kind="username" initial={profile?.username || ''} onSaved={setUsername} /></Row>
               <Row title={t('Почта')} desc={user.email}><AccountField kind="email" initial="" /></Row>
               <Row title={t('Пароль')}><button type="button" className="btn btn-secondary" onClick={() => setModal('password')}><KeyRound size={16} /> {t('Сменить пароль')}</button></Row>
@@ -339,7 +373,8 @@ function DeleteModal({ open, onClose, onConfirm }) {
         </button>
       </>}>
       <p>{t('Аккаунт, весь прогресс, результаты и место в рейтинге будут удалены без возможности восстановления.')}</p>
-      {paying && <p className="field-err">{t('У вас действует подписка NeoDeo Plus. Удаление аккаунта её не отменяет — сначала отмените подписку на странице {link}, иначе списания продолжатся.', { link: <Link to="/premium" className="link" onClick={onClose}>NeoDeo Plus</Link> })}</p>}
+      {paying && IS_APP && <p className="field-err">{t('У вас действует подписка, оформленная на сайте neodeo.nl. Удаление аккаунта её не отменяет — сначала отмените её на сайте, иначе списания продолжатся.')}</p>}
+      {paying && !IS_APP && <p className="field-err">{t('У вас действует подписка NeoDeo Plus. Удаление аккаунта её не отменяет — сначала отмените подписку на странице {link}, иначе списания продолжатся.', { link: <Link to="/premium" className="link" onClick={onClose}>NeoDeo Plus</Link> })}</p>}
       <label className="field"><span>{t('Введите слово {word} для подтверждения', { word: <b>{t('УДАЛИТЬ')}</b> })}</span>
         <input className="input" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
       </label>

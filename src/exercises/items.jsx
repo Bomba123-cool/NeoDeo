@@ -8,6 +8,7 @@ import { checkTyped, normalize, shuffle, cx, lev } from '../lib/utils.js';
 import { getState, bumpStat } from '../lib/store.js';
 import { LANG, COURSE } from '../data/course.js';
 import { t, UI } from '../i18n/index.js';
+import { IS_APP } from '../lib/app.js';
 
 const autoplay = () => getState().settings.autoplay;
 
@@ -364,7 +365,7 @@ export function SpeakItem({ item, onAnswer, locked }) {
           </>
         ) : canRecord ? (
           <>
-            <p className="muted small center">{t('Ваш браузер не умеет распознавать речь, но вы можете записать себя и сравнить с образцом.')}</p>
+            <p className="muted small center">{IS_APP ? t('Телефон не умеет распознавать речь, но вы можете записать себя и сравнить с образцом.') : t('Ваш браузер не умеет распознавать речь, но вы можете записать себя и сравнить с образцом.')}</p>
             <div className="row center gap-s">
               {st !== 'recording' ? (
                 <button type="button" className="mic" onClick={record} aria-label={t('Записать')}><Mic size={30} /></button>

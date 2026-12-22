@@ -22,9 +22,11 @@ import { NewBadge, markSeen } from './NewBadge.jsx';
 import { usePremium } from '../lib/premium.js';
 import { UiLangMenu, UiLangOptions } from './UiLang.jsx';
 import { t, UI_LANG } from '../i18n/index.js';
+import { IS_APP } from '../lib/app.js';
+import { setBarsTheme } from '../lib/native.js';
 
 // Открыл раздел — метка «Новое» пропадает
-const SEEN_BY_PATH = { '/friends': 'friends', '/unfinished': 'unfinished', '/profile': 'levels', '/premium': 'plus' };
+const SEEN_BY_PATH = { '/friends': 'friends', '/unfinished': 'unfinished', '/profile': 'levels', ...(IS_APP ? {} : { '/premium': 'plus' }) };
 
 const NAV = [
   { to: '/', label: t('Главная'), icon: House, end: true, badge: 'rewards' },
@@ -32,12 +34,12 @@ const NAV = [
   { to: '/review', label: t('Повторение'), icon: Repeat2, badge: 'due' },
   { to: '/unfinished', label: t('Незаконченное'), icon: Hourglass, badge: 'later', isNew: 'unfinished' },
   { to: '/grammar', label: t('Грамматика'), icon: Puzzle },
-  { to: '/texts', label: t('Тексты'), icon: BookText },
-  ...(COURSE.music ? [{ to: '/music', label: t('Музыка'), icon: Music }] : []),
+  ...(IS_APP ? [] : [{ to: '/texts', label: t('Тексты'), icon: BookText }]),
+  ...(COURSE.music && !IS_APP ? [{ to: '/music', label: t('Музыка'), icon: Music }] : []),
   { to: '/friends', label: t('Вызов друзьям'), short: t('Друзья'), icon: Swords, badge: 'social', isNew: 'friends' },
   { to: '/challenge', label: t('Вызов дня'), icon: Target },
   { to: '/leaders', label: t('Рейтинг'), icon: Trophy },
-  { to: '/premium', label: 'NeoDeo Plus', icon: Crown, badge: 'plus', isNew: 'plus' },
+  ...(IS_APP ? [] : [{ to: '/premium', label: 'NeoDeo Plus', icon: Crown, badge: 'plus', isNew: 'plus' }]),
 ];
 const TABS = [NAV[0], NAV[1], NAV[2], NAV.find((n) => n.to === '/friends'), { to: '/profile', label: t('Профиль'), icon: CircleUser }];
 
@@ -105,6 +107,7 @@ function useApplySettings() {
     root.dataset.motion = s.motion;
     root.style.setProperty('--scale', String(Math.min(1.3, Math.max(0.85, +s.textScale || 1))));
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', theme === 'dark' ? '#0f1013' : '#f6f5f2'));
+    setBarsTheme(theme);
     configureSpeech({ rate: s.rate, voice: s.voice });
   }, [s, systemDark]);
   return s;

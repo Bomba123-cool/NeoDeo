@@ -261,7 +261,7 @@ b { font-weight: 650; }
 .focus, .bare { min-height: 100dvh; }
 
 @media (max-width: 900px) {
-  .app { grid-template-columns: minmax(0, 1fr); }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .sidebar { display: none; }
   .topbar {
     position: sticky; top: 0; z-index: 30;
@@ -889,7 +889,7 @@ td[lang='nl'] { font-weight: 600; }
 .admin-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .admin-danger { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--r); background: var(--bad-soft); }
 .admin-danger p { margin: 0; }
-.section-title svg { vertical-align: -3px; }
+.section-title svg { display: inline-block; vertical-align: -3px; }
 @media (max-width: 600px) { .admin-meta { margin-left: 50px; } }
 
 /* ---------- Музыка ---------- */
@@ -1218,3 +1218,11 @@ td[lang='nl'] { font-weight: 600; }
 .lang-btn .lang-code { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); }
 .lang-menu .lang-opt + .lang-menu-title { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .topbar .lang-switch.compact .lang-menu { left: 0; right: auto; }
+
+/* ---------- Жалоба и блокировка в профиле ---------- */
+.pp-safety { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pp-safety textarea { resize: vertical; margin: 10px 0; }
+
+/* ---------- Приложение для телефона ---------- */
+.is-app body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+.is-app :is(button, .btn, .tab, .side-link, .tile) { -webkit-user-select: none; user-select: none; }
