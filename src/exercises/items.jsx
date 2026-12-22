@@ -434,7 +434,7 @@ export function IntroItem({ item, onNext, onKnow }) {
   );
 }
 
-/* ---------- Слово → картинка ---------- */
+/* ---------- Слово → картинка с переводом: одна картинка бывает двусмысленной ---------- */
 export function PictureItem({ item, onAnswer, locked }) {
   const [picked, setPicked] = useState(null);
   const done = picked != null || locked;
@@ -450,12 +450,12 @@ export function PictureItem({ item, onAnswer, locked }) {
       <div className="pics">
         {item.options.map((o, i) => (
           <motion.button
-            key={o.ru} type="button" disabled={done} onClick={() => choose(o)} aria-label={o.ru}
+            key={o.ru} type="button" disabled={done} onClick={() => choose(o)}
             className={cx('pic', done && (o.ru === item.answer ? 'correct' : o.ru === picked ? 'wrong' : 'dim'))}
             initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1, transition: { delay: 0.04 * i } }} whileTap={!done ? { scale: 0.96 } : undefined}
           >
             <span className="pic-img" aria-hidden="true">{o.img}</span>
-            <span className={cx('pic-ru', done && 'on')} aria-hidden={!done}>{o.ru}</span>
+            <span className="pic-ru">{o.ru}</span>
           </motion.button>
         ))}
       </div>
