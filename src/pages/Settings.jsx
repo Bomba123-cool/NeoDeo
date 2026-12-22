@@ -358,7 +358,7 @@ function PasswordModal({ open, onClose }) {
   );
 }
 
-function DeleteModal({ open, onClose, onConfirm }) {
+export function DeleteModal({ open, onClose, onConfirm }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const sub = usePremium().info?.subscription;

@@ -13,7 +13,9 @@
     "test:bundle": "node scripts/check-bundle.mjs",
     "premium:pack": "node scripts/premium-pack.mjs",
     "test:webhook": "node scripts/test-webhook.mjs",
-    "build:app": "vite build --mode app && node scripts/check-app.mjs"
+    "build:app": "vite build --mode app && node scripts/check-app.mjs",
+    "release:android": "bash scripts/android-release.sh",
+    "store:screens": "node scripts/store-screens.mjs"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "9.0.0",

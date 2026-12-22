@@ -1,11 +1,14 @@
 // Служебные страницы: отписка, политика конфиденциальности, 404
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { MailX, Compass } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { MailX, Compass, Trash2, LogIn } from 'lucide-react';
 import { backend, accountsEnabled } from '../lib/backend.js';
 import { PageHeader, Empty, Spinner } from '../components/ui.jsx';
 import { t } from '../i18n/index.js';
 import { IS_APP } from '../lib/app.js';
+import { useAuth } from '../lib/auth.jsx';
+import { toast } from '../lib/toast.js';
+import { DeleteModal } from './Settings.jsx';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -65,7 +68,38 @@ export function Privacy() {
         <p>{t('В настройках можно скачать все свои данные, изменить их или навсегда удалить аккаунт вместе со всем прогрессом.')}</p>
         <h2>{t('Как удалить аккаунт')}</h2>
         <p>{t('Войдите в аккаунт на сайте или в приложении, откройте «Настройки» → «Данные» → «Удалить аккаунт» и подтвердите. Сразу удаляются почта, имя, фото, прогресс, результаты, друзья и жалобы на вас.')}</p>
+        <p><Link to="/delete-account" className="btn btn-secondary"><Trash2 size={16} /> {t('Удалить аккаунт')}</Link></p>
       </section>
+    </article>
+  );
+}
+
+// Отдельная страница удаления: на неё ведёт ссылка из Google Play, приложение для этого не нужно
+export function DeleteAccount() {
+  const { user, profile, deleteAccount } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  return (
+    <article className="prose">
+      <PageHeader back="/" title={t('Удаление аккаунта NeoDeo')} subtitle={t('Аккаунт общий для сайта neodeo.nl и приложения NeoDeo. Удалить его можно прямо здесь, приложение для этого не нужно.')} />
+      <section className="card">
+        <h2>{t('Что удалится')}</h2>
+        <p>{t('Сразу и навсегда: почта, имя, фото, прогресс, результаты, друзья и жалобы на вас. Восстановить их нельзя.')}</p>
+        {!IS_APP && <p>{t('Если у вас есть подписка NeoDeo Plus, сначала отмените её: удаление аккаунта не останавливает списания.')}</p>}
+        <h2>{t('Как удалить')}</h2>
+        {user ? (
+          <>
+            <p>{t('Вы вошли как {name}.', { name: <b>{profile?.username || user.email}</b> })}</p>
+            <button type="button" className="btn btn-danger" onClick={() => setOpen(true)}><Trash2 size={16} /> {t('Удалить аккаунт')}</button>
+          </>
+        ) : (
+          <>
+            <p>{t('Войдите в аккаунт, который хотите удалить, — вы вернётесь на эту страницу. Если забыли пароль, его можно сбросить по почте.')}</p>
+            <Link to="/auth?mode=login&next=/delete-account" className="btn btn-primary"><LogIn size={16} /> {t('Войти')}</Link>
+          </>
+        )}
+      </section>
+      <DeleteModal open={open} onClose={() => setOpen(false)} onConfirm={async () => { await deleteAccount(); toast(t('Аккаунт удалён')); navigate('/'); }} />
     </article>
   );
 }

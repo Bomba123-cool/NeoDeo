@@ -30,7 +30,7 @@ import Auth from './pages/Auth.jsx';
 import Admin from './pages/Admin.jsx';
 import Premium from './pages/Premium.jsx';
 import Onboarding from './pages/Onboarding.jsx';
-import { Unsubscribe, Privacy, NotFound } from './pages/Misc.jsx';
+import { Unsubscribe, Privacy, DeleteAccount, NotFound } from './pages/Misc.jsx';
 import { COURSE } from './data/course.js';
 import { t } from './i18n/index.js';
 import { IS_APP } from './lib/app.js';
@@ -89,6 +89,7 @@ const router = createHashRouter([
           { path: 'profile', element: <Profile /> },
           { path: 'settings', element: <Settings /> },
           { path: 'privacy', element: <Privacy /> },
+          { path: 'delete-account', element: <DeleteAccount /> },
           ...(IS_APP ? [] : [
             { path: 'premium', element: <Premium /> },
             { path: 'admin', element: <Admin /> },

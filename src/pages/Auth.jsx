@@ -246,7 +246,7 @@ function UpdateForm() {
 }
 
 // Куда вернуться после входа: только известные страницы сайта (без открытых редиректов)
-const NEXT_PAGES = IS_APP ? [] : ['/premium'];
+const NEXT_PAGES = ['/delete-account', ...(IS_APP ? [] : ['/premium'])];
 const safeNext = (params) => (NEXT_PAGES.includes(params.get('next')) ? params.get('next') : null);
 
 const TITLES = { login: t('Вход'), register: t('Создать аккаунт'), reset: t('Восстановление пароля'), update: t('Новый пароль') };

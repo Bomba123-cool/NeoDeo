@@ -289,7 +289,7 @@ b { font-weight: 650; }
     position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
     display: grid; grid-template-columns: repeat(5, 1fr);
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-    background: color-mix(in oklab, var(--surface) 88%, transparent);
+    background: color-mix(in oklab, var(--surface) 97%, transparent);
     backdrop-filter: saturate(1.6) blur(16px); -webkit-backdrop-filter: saturate(1.6) blur(16px);
     border-top: 1px solid var(--line);
   }
