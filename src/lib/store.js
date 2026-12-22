@@ -64,19 +64,21 @@ const fresh = () => ({
   updatedAt: 0,
 });
 
+// Сохранённое состояние + значения по умолчанию для полей, которых в нём ещё нет
+function hydrate(s) {
+  const base = fresh();
+  return {
+    ...base, ...s,
+    profile: { ...base.profile, ...s.profile },
+    settings: { ...base.settings, ...s.settings },
+    stats: { ...base.stats, ...s.stats },
+  };
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const s = JSON.parse(raw);
-      const base = fresh();
-      return {
-        ...base, ...s,
-        profile: { ...base.profile, ...s.profile },
-        settings: { ...base.settings, ...s.settings },
-        stats: { ...base.stats, ...s.stats },
-      };
-    }
+    if (raw) return hydrate(JSON.parse(raw));
     // Перенос прогресса из первой версии сайта
     const old = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null');
     if (old && typeof old === 'object') {
@@ -121,7 +123,20 @@ const events = new EventTarget();
 const persist = debounce(() => {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* приватный режим или нет места */ }
 }, 250);
-if (typeof window !== 'undefined') window.addEventListener('pagehide', () => persist.flush());
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => persist.flush());
+  // Сайт открыт в двух вкладках: берём то, что сохранила другая, иначе эта вкладка
+  // при следующем сохранении стёрла бы её прогресс своим старым
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return;
+    try {
+      const next = activate(hydrate(JSON.parse(e.newValue)));
+      persist.cancel();
+      state = next;
+      subs.forEach((fn) => fn());
+    } catch { /* повреждённая запись — оставляем своё */ }
+  });
+}
 
 export const getState = () => state;
 export function setState(update, { silent = false } = {}) {
@@ -259,8 +274,13 @@ export function updateProfile(patch) {
   setState((s) => ({ ...s, profile: { ...s.profile, ...patch } }), { silent: true });
 }
 export function setOnboarded(v = true) { setState({ onboarded: v }, { silent: true }); }
-export function resetProgress() {
-  setState((s) => ({ ...fresh(), onboarded: s.onboarded, profile: s.profile, settings: s.settings }), { silent: true });
+// Начать учёбу заново. Отметки о полученных наградах остаются, чтобы их нельзя было забрать второй раз.
+// keepXp — для вошедших: опыт, серия и место в рейтинге хранятся на сервере и не сбрасываются.
+export function resetProgress({ keepXp = false } = {}) {
+  setState((s) => ({
+    ...fresh(), onboarded: s.onboarded, profile: s.profile, settings: s.settings, claimed: s.claimed, quests: s.quests,
+    ...(keepXp ? { xp: s.xp, streak: s.streak, lastDay: s.lastDay, daily: s.daily } : {}),
+  }), { silent: true });
 }
 export function resetAll() { state = fresh(); persist.flush(); subs.forEach((fn) => fn()); }
 

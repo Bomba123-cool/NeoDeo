@@ -2,7 +2,7 @@
 export default {
   "Вызов дня": "Daily challenge",
   "Каждый день — новые 10 заданий, одинаковые для всех. В рейтинг идёт первая попытка: точность важнее скорости.": "Every day there are 10 new tasks, the same for everyone. Only your first attempt counts for the leaderboard: accuracy matters more than speed.",
-  "{n} заданий: словарь и грамматика всех уровней.": "{n} tasks: vocabulary and grammar from all levels.",
+  "{n} заданий: словарь и грамматика уровней A1–A2.": "{n} tasks: vocabulary and grammar from levels A1–A2.",
   "Ваш результат сегодня: {pct}%.": "Your score today: {pct}%.",
   "Вы ещё не проходили вызов сегодня.": "You haven't taken today's challenge yet.",
   "Чтобы попасть в рейтинг, {login}.": "To get on the leaderboard, {login}.",

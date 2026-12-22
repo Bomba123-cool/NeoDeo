@@ -196,12 +196,12 @@ export default function Settings() {
           <input type="range" className="range" min="0.6" max="1.2" step="0.05" value={s.rate} onChange={(e) => set({ rate: +e.target.value })} aria-label={t('Скорость речи')} />
         </Row>
         <Row title={t('Голос')} desc={voices.length ? t('Голосов ({lang}): {n}', { lang: (UI === 'en' ? COURSE.name : COURSE.name.toLowerCase()), n: voices.length }) : t('Голоса ({lang}) не найдены — установите их в настройках системы', { lang: (UI === 'en' ? COURSE.name : COURSE.name.toLowerCase()) })}>
-          <div className="row gap-s">
+          <div className="row gap-s wrap">
             <select className="select" value={s.voice} onChange={(e) => set({ voice: e.target.value })} aria-label={t('Голос')}>
               <option value="">{t('Автоматически')}</option>
               {voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
             </select>
-            <button type="button" className="btn btn-secondary" onClick={() => speak('Goedemorgen! Hoe gaat het met je?')}>{t('Проверить')}</button>
+            <button type="button" className="btn btn-secondary" onClick={() => speak(LANG === 'en' ? 'Good morning! How are you today?' : 'Goedemorgen! Hoe gaat het met je?')}>{t('Проверить')}</button>
           </div>
         </Row>
       </Section>
@@ -267,9 +267,9 @@ export default function Settings() {
           <button type="button" className="btn btn-secondary" onClick={exportData}><Download size={16} /> {t('Скачать')}</button>
         </Row>
         <Row title={t('Сбросить оформление')} desc={t('Вернуть стандартные настройки')}>
-          <button type="button" className="btn btn-ghost" onClick={() => { updateSettings(DEFAULT_SETTINGS); toast(t('Настройки сброшены')); }}><RotateCcw size={16} /> {t('Сбросить')}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => { updateSettings({ ...DEFAULT_SETTINGS, ui: s.ui, uiAt: s.uiAt }); toast(t('Настройки сброшены')); }}><RotateCcw size={16} /> {t('Сбросить')}</button>
         </Row>
-        <Row title={t('Сбросить прогресс')} desc={t('Выученные слова, повторения и достижения на этом устройстве')}>
+        <Row title={t('Сбросить прогресс')} desc={t('Выученные слова, повторения и достижения')}>
           <button type="button" className="btn btn-danger-ghost" onClick={() => setModal('reset')}><RotateCcw size={16} /> {t('Сбросить')}</button>
         </Row>
         {user && (
@@ -281,8 +281,8 @@ export default function Settings() {
       <p className="muted small center"><Link to="/privacy" className="link">{t('Политика конфиденциальности')}</Link> · NeoDeo 2.0</p>
 
       <Modal open={modal === 'reset'} onClose={() => setModal(null)} title={t('Сбросить прогресс?')}
-        actions={<><button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>{t('Отмена')}</button><button type="button" className="btn btn-danger" onClick={() => { resetProgress(); setModal(null); toast(t('Прогресс на этом устройстве сброшен')); }}>{t('Сбросить')}</button></>}>
-        <p>{t('Выученные слова, очередь повторения, результаты и достижения на этом устройстве будут удалены.')} {user ? t('Данные в аккаунте снова подтянутся при следующем входе.') : t('Отменить это действие нельзя.')}</p>
+        actions={<><button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>{t('Отмена')}</button><button type="button" className="btn btn-danger" onClick={() => { resetProgress({ keepXp: !!user }); setModal(null); toast(t('Прогресс сброшен')); }}>{t('Сбросить')}</button></>}>
+        <p>{user ? t('Выученные слова, очередь повторения, результаты и достижения будут удалены — и здесь, и в вашем аккаунте. Опыт, серия и место в рейтинге останутся.') : t('Выученные слова, опыт, очередь повторения, результаты и достижения на этом устройстве будут удалены.')} {t('Отменить это действие нельзя.')}</p>
       </Modal>
       <DeleteModal open={modal === 'delete'} onClose={() => setModal(null)} onConfirm={async () => { await deleteAccount(); toast(t('Аккаунт удалён')); navigate('/'); }} />
       <PasswordModal open={modal === 'password'} onClose={() => setModal(null)} />

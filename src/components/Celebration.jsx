@@ -23,12 +23,15 @@ export function Celebration() {
   const btn = useRef(null);
   const close = () => { for (let i = 0; i < items.length; i++) dismissCelebration(); };
 
+  const closeRef = useRef(close);
+  useEffect(() => { closeRef.current = close; });
+
   const key = head ? `${head.type}:${head.id}` : '';
   useEffect(() => {
     if (!key) return undefined;
     sfx.fanfare();
     const t = setTimeout(() => btn.current?.focus(), 50);
-    const onKey = (e) => { if (e.key === 'Escape') dismissCelebration(); };
+    const onKey = (e) => { if (e.key === 'Escape') closeRef.current(); };
     document.addEventListener('keydown', onKey);
     return () => { clearTimeout(t); document.removeEventListener('keydown', onKey); };
   }, [key]);
@@ -36,11 +39,12 @@ export function Celebration() {
   return (
     <AnimatePresence>
       {head && (
-        <motion.div key={key} className="celebrate-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        <motion.div key={key} className="celebrate-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+          exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.15 } }}
           onMouseDown={(e) => e.target === e.currentTarget && close()}>
           <Confetti count={36} />
           <motion.div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="celebrate-title"
-            initial={{ opacity: 0, scale: 0.8, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.94 }}
+            initial={{ opacity: 0, scale: 0.8, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.15 } }}
             transition={{ type: 'spring', stiffness: 380, damping: 24 }}>
             {head.type === 'level' ? <LevelUp level={head.id} /> : <Achievements ids={items.map((x) => x.id)} />}
             <div className="celebrate-actions">

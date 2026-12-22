@@ -33,7 +33,7 @@ export default function Challenge() {
         <div className="ch-icon"><Target size={34} /></div>
         <div className="grow">
           <h2>{new Date().toLocaleDateString(UI_LANG.locale, { day: 'numeric', month: 'long' })}</h2>
-          <p className="muted">{t('{n} заданий: словарь и грамматика всех уровней.', { n: CHALLENGE_LEN })} {mine ? t('Ваш результат сегодня: {pct}%.', { pct: best ?? 0 }) : t('Вы ещё не проходили вызов сегодня.')}</p>
+          <p className="muted">{t('{n} заданий: словарь и грамматика уровней A1–A2.', { n: CHALLENGE_LEN })} {mine ? t('Ваш результат сегодня: {pct}%.', { pct: best ?? 0 }) : t('Вы ещё не проходили вызов сегодня.')}</p>
           {!user && accountsEnabled && <p className="small muted"><Lock size={13} /> {t('Чтобы попасть в рейтинг, {login}.', { login: <Link to="/auth?mode=login" className="link">{t('войдите')}</Link> })}</p>}
         </div>
         <Link to="/challenge/play" className="btn btn-primary btn-lg">{mine ? t('Пройти ещё раз') : t('Начать')} <ArrowRight size={18} /></Link>

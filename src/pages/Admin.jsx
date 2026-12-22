@@ -32,17 +32,17 @@ export default function Admin() {
   }, []);
   useEffect(() => { if (user) load(); else setStatus(null); }, [user, load]);
 
-  if (!accountsEnabled) return <Empty icon={<ShieldAlert size={34} />} title="Сервер не подключён" />;
+  if (!accountsEnabled) return <Empty page icon={<ShieldAlert size={34} />} title="Сервер не подключён" />;
   if (!ready || (user && !status && !err)) return <Spinner />;
   if (!user) {
     return (
-      <Empty icon={<ShieldAlert size={34} />} title="Нужно войти" text="Админ-панель доступна только администратору.">
+      <Empty page icon={<ShieldAlert size={34} />} title="Нужно войти" text="Админ-панель доступна только администратору.">
         <Link to="/auth?mode=login" className="btn btn-primary">Войти</Link>
       </Empty>
     );
   }
-  if (err) return <Empty icon={<ShieldAlert size={34} />} title="Не удалось проверить доступ" text={err} />;
-  if (!status.admin) return <Empty icon={<ShieldAlert size={34} />} title="Нет доступа" text="Эта страница только для администратора." />;
+  if (err) return <Empty page icon={<ShieldAlert size={34} />} title="Не удалось проверить доступ" text={err} />;
+  if (!status.admin) return <Empty page icon={<ShieldAlert size={34} />} title="Нет доступа" text="Эта страница только для администратора." />;
   if (status.aal !== 'aal2') return <MfaGate onDone={load} />;
   return <Dashboard />;
 }
@@ -141,7 +141,7 @@ function Dashboard() {
     await refresh(query, list?.rows.length || 0);
   };
 
-  if (err && !stats) return <Empty icon={<ShieldAlert size={34} />} title="Ошибка" text={err} />;
+  if (err && !stats) return <Empty page icon={<ShieldAlert size={34} />} title="Ошибка" text={err} />;
   if (!stats) return <Spinner />;
 
   const cards = [

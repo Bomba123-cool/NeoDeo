@@ -124,9 +124,11 @@ export function TypeItem({ item, onAnswer, locked }) {
     if (locked || res || !val.trim()) return;
     let r = checkTyped(val, item.answers);
     // Для целых предложений прощаем мелкие расхождения в одном-двух словах
-    if (r === 'wrong' && item.loose && Math.max(...item.answers.map((a) => compareTyped(a, val).pct)) >= 85) r = 'typo';
+    if ((r === 'wrong' || r === 'de-het') && item.loose && Math.max(...item.answers.map((a) => compareTyped(a, val).pct)) >= 85) r = 'typo';
+    const wrongArt = r === 'de-het';
+    if (wrongArt) r = 'wrong';
     setRes(r);
-    const note = r === 'typo' ? t('Почти правильно — проверьте написание.') : r === 'article' ? t('Верно, но не забывайте артикль!') : null;
+    const note = wrongArt ? t('Слово верное, но артикль другой.') : r === 'typo' ? t('Почти правильно — проверьте написание.') : r === 'article' ? t('Верно, но не забывайте артикль!') : null;
     // Показываем тот вариант ответа, который ближе всего к написанному
     const got = normalize(val);
     const correct = r === 'wrong' || r === 'exact' ? item.answers[0]

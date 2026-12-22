@@ -8,6 +8,7 @@ import {
 import { toast } from './toast.js';
 import { refreshPremium } from './premium.js';
 import { debounce } from './utils.js';
+import { openOutbox, closeOutbox, addXpToSend, xpToSend, takeXp } from './outbox.js';
 import { LANG } from '../data/course.js';
 import { UI, UI_LANGS } from '../i18n/index.js';
 
@@ -32,11 +33,12 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const syncedFor = useRef(null);
-  const pendingXp = useRef(0);
+  const leaving = useRef(false); // выходим: обнулённый прогресс не должен уйти в аккаунт
 
   const afterLogin = useCallback(async (u) => {
     if (!u || syncedFor.current === u.id) return;
     syncedFor.current = u.id;
+    openOutbox(u.id);
     try {
       const p = await backend.loadProfile();
       if (!p) return;
@@ -64,15 +66,17 @@ export function AuthProvider({ children }) {
       });
       // Опыт гостя переносим в новый аккаунт (сервер ограничит сумму)
       let xp = p.xp, streak = p.streak;
-      if (p.xp === 0 && local.xp > 0) {
+      if (p.xp === 0 && local.xp > 0 && !xpToSend(u.id)) {
         try { const r = await backend.grantXp(Math.min(local.xp, 300)); xp = r.xp; streak = r.streak; } catch { /* не критично */ }
       }
-      setState((s) => ({ ...s, xp, streak: Math.max(streak, 0), lastDay: p.lastDay || s.lastDay }), { silent: true });
+      // Опыт, заработанный без сети, ещё в пути — показываем его сразу
+      setState((s) => ({ ...s, xp: xp + xpToSend(u.id), streak: Math.max(streak, 0), lastDay: p.lastDay || s.lastDay }), { silent: true });
       setOnboarded(true);
       setProfile({ ...p, xp, streak });
       const s = getState();
       await backend.saveProfile({ progress: progressSnapshot(s), settings: s.settings });
     } catch (e) {
+      syncedFor.current = null; // повторим, когда появится сеть
       toast(humanError(e), { kind: 'error' });
     }
   }, []);
@@ -88,6 +92,11 @@ export function AuthProvider({ children }) {
       refreshPremium(u);
       if (u) await afterLogin(u);
       if (alive) setReady(true);
+    }).catch((e) => {
+      // Сервер недоступен — сайт работает как для гостя, а не крутит загрузку вечно
+      if (!alive) return;
+      toast(humanError(e), { kind: 'error' });
+      setReady(true);
     });
     const off = backend.onAuth((u, event) => {
       setUser(u);
@@ -99,31 +108,63 @@ export function AuthProvider({ children }) {
     return () => { alive = false; off(); };
   }, [afterLogin]);
 
+  // Весь опыт сначала попадает в очередь на отправку (outbox.js) — она переживает закрытие и пропажу сети
+  useEffect(() => on('xp', addXpToSend), []);
+
   // Отправка опыта на сервер пачками
+  // Ждём профиль: иначе его старая сумма перезапишет только что начисленную
+  const userId = user?.id;
+  const loaded = !!profile;
   useEffect(() => {
-    if (!user) return undefined;
-    const flush = debounce(async () => {
-      const n = pendingXp.current;
+    if (!userId || !loaded) return undefined;
+    let busy = false, again = null;
+    const send = async () => {
+      if (busy) return;
+      const n = takeXp(userId);
       if (!n) return;
-      pendingXp.current = 0;
+      busy = true;
+      clearTimeout(again);
       try {
         const r = await backend.grantXp(n);
-        setState((s) => ({ ...s, xp: r.xp + pendingXp.current, streak: r.streak }), { silent: true });
+        // Сервер ограничивает скорость: что не начислено сейчас, досылаем чуть позже (кроме дневного предела)
+        const left = n - (r.granted ?? n);
+        if (left > 0 && r.today < 5000) addXpToSend(left);
+        setState((s) => ({ ...s, xp: r.xp + xpToSend(userId), streak: r.streak }), { silent: true });
         setProfile((p) => (p ? { ...p, xp: r.xp, streak: r.streak } : p));
-      } catch { pendingXp.current += n; }
-    }, 1500);
-    const offXp = on('xp', (n) => { pendingXp.current += n; flush(); });
+        if (xpToSend(userId)) again = setTimeout(send, left > 0 ? 30000 : 1500);
+      } catch {
+        addXpToSend(n);
+        again = setTimeout(send, 60000);
+      } finally { busy = false; }
+    };
+    const flush = debounce(send, 1500);
+    const offXp = on('xp', () => flush());
     const onHide = () => { if (document.visibilityState === 'hidden') flush.flush(); };
     document.addEventListener('visibilitychange', onHide);
-    return () => { offXp(); flush.flush(); document.removeEventListener('visibilitychange', onHide); };
-  }, [user]);
+    window.addEventListener('online', flush);
+    flush();
+    return () => {
+      offXp(); clearTimeout(again); flush.flush();
+      document.removeEventListener('visibilitychange', onHide); window.removeEventListener('online', flush);
+    };
+  }, [userId, loaded]);
+
+  // Профиль не загрузился без сети — пробуем снова, как только она появится
+  useEffect(() => {
+    if (!user || profile) return undefined;
+    const retry = () => afterLogin(user);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [user, profile, afterLogin]);
 
   // Сохранение прогресса, настроек и профиля обучения
   useEffect(() => {
     if (!user || !profile) return undefined;
+    leaving.current = false;
     let lastProgress = JSON.stringify(progressSnapshot());
     let lastMeta = JSON.stringify([getState().settings, getState().profile]);
     const push = debounce(async () => {
+      if (leaving.current) return;
       const s = getState();
       const prog = JSON.stringify(progressSnapshot(s));
       const meta = JSON.stringify([s.settings, s.profile]);
@@ -149,16 +190,26 @@ export function AuthProvider({ children }) {
     async signUp(data) { return backend.signUp(data); },
     async signIn(data) { await backend.signIn(data); },
     async signOut() {
-      await backend.signOut();
+      // Последние секунды занятий могли ещё не отправиться
+      try {
+        const n = user ? takeXp(user.id) : 0;
+        if (n) await backend.grantXp(n);
+        if (profile) await backend.saveProfile({ progress: progressSnapshot() });
+      } catch { /* нет сети — выходим всё равно */ }
+      leaving.current = true;
+      try { await backend.signOut(); } catch (e) { leaving.current = false; throw e; }
       syncedFor.current = null;
+      closeOutbox();
       const { settings } = getState();
       resetAll();
       updateSettings(settings);
       setOnboarded(true);
     },
     async deleteAccount() {
-      await backend.deleteAccount();
+      leaving.current = true;
+      try { await backend.deleteAccount(); } catch (e) { leaving.current = false; throw e; }
       syncedFor.current = null;
+      closeOutbox();
       resetAll();
     },
     async refreshProfile() { const p = await backend.loadProfile(); setProfile(p); return p; },

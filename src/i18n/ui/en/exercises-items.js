@@ -2,6 +2,7 @@
 export default {
   "Прослушать": "Listen",
   "Браузер не поддерживает озвучку — включите голоса в системе или откройте сайт в Chrome/Safari.": "Your browser doesn't support speech — turn on system voices or open the site in Chrome/Safari.",
+  "Слово верное, но артикль другой.": "The word is right, but the article is different.",
   "Почти правильно — проверьте написание.": "Almost right — check the spelling.",
   "Верно, но не забывайте артикль!": "Correct, but don't forget the article!",
   "Ответ по-русски": "Answer in English",
@@ -25,6 +26,7 @@ export default {
   "Нажмите на микрофон и произнесите фразу": "Tap the microphone and say the phrase",
   "Ещё раз": "Try again",
   "Пропустить": "Skip",
+  "Телефон не умеет распознавать речь, но вы можете записать себя и сравнить с образцом.": "This phone can’t recognise speech, but you can record yourself and compare with the example.",
   "Ваш браузер не умеет распознавать речь, но вы можете записать себя и сравнить с образцом.": "Your browser can't recognise speech, but you can record yourself and compare with the example.",
   "Записать": "Record",
   "Стоп": "Stop",
@@ -33,5 +35,4 @@ export default {
   "Получилось похоже": "Sounded similar",
   "Ещё не очень": "Not quite yet",
   "Я произнёс(ла) вслух": "I said it out loud",
-  "Телефон не умеет распознавать речь, но вы можете записать себя и сравнить с образцом.": "This phone can’t recognise speech, but you can record yourself and compare with the example.",
 };

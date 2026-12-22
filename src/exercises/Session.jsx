@@ -326,7 +326,7 @@ export function SessionTop({ title, onClose, value, right }) {
     <div className="session-top">
       <button type="button" className="icon-btn icon-btn-sm" onClick={onClose} aria-label={t('Закрыть упражнение')}><X size={20} /></button>
       <div className="session-progress">
-        <div className="session-title">{title}</div>
+        <h1 className="session-title">{title}</h1>
         <Bar value={value} />
       </div>
       <div className="session-right">{right}</div>
@@ -348,7 +348,7 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
         <Ring value={r.pct / 100} size={148} stroke={12} className={cx('result-ring', great ? 'good' : r.pct >= 50 ? 'mid' : 'low')}>
           <span className="result-pct">{r.pct}%</span>
         </Ring>
-        <h2>{msg}</h2>
+        <h1 className="as-h2">{msg}</h1>
         <p className="muted">{t('{correct} из {total} с первой попытки', { correct: r.correct, total: r.total })}</p>
         <div className="result-stats">
           <div><Sparkles size={18} /><b>+{r.xp}</b><span>XP</span></div>

@@ -12,7 +12,9 @@ const translit = (w) => (getState().settings.translit && w.tr ? w.tr : null);
 
 /* ---------- Отвлекающие варианты ---------- */
 function distractors(word, field, n = 3, rnd = Math.random) {
-  const same = (w) => w[field].toLowerCase() === word[field].toLowerCase();
+  // Слово с тем же переводом (или то же слово с другим переводом) — тоже верный ответ, в неверные варианты не берём
+  const eq = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const same = (w) => eq(w.nl, word.nl) || eq(w.ru, word.ru);
   const isPhrase = /\s/.test(word.nl) && word.nl.split(' ').length > 2;
   const alike = (w) => (/\s/.test(w.nl) && w.nl.split(' ').length > 2) === isPhrase;
   const topic = WORDS.filter((w) => w.topic === word.topic && !same(w));
@@ -49,7 +51,8 @@ export const wordListen = (w) => ({
 export const wordType = (w) => ({
   uid: uid(w.id), kind: 'type', wordId: w.id, title: t('Напишите {adv}', { adv: COURSE.adv }),
   prompt: { text: w.ru, lang: UI, sub: /^(de|het) /.test(w.nl) ? t('Вместе с артиклем de или het') : null },
-  answers: [w.nl, w.nl.replace(/[.!?]$/, '')],
+  // Синонимы с тем же переводом тоже верны: «бронировать» — reserveren и boeken
+  answers: [w.nl, w.nl.replace(/[.!?]$/, ''), ...WORDS.filter((x) => x.id !== w.id && x.ru.toLowerCase() === w.ru.toLowerCase()).map((x) => x.nl)],
 });
 export const wordSpeak = (w) => ({ uid: uid(w.id), kind: 'speak', wordId: null, title: t('Повторите вслух'), nl: w.nl, ru: w.ru, tr: w.tr });
 export const matchItem = (words) => ({

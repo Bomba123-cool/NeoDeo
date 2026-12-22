@@ -9,6 +9,7 @@ import { ChoiceItem } from '../exercises/items.jsx';
 import { SessionTop } from '../exercises/Session.jsx';
 import { Confetti, LevelBadge } from '../components/ui.jsx';
 import { shuffle, wait, cx } from '../lib/utils.js';
+import { useBusy } from '../lib/celebrate.js';
 import { sfx } from '../lib/sounds.js';
 import { COURSE } from '../data/course.js';
 import { t, UI } from '../i18n/index.js';
@@ -60,6 +61,7 @@ export default function Placement() {
   const correct = useRef(0);
   const asked = useRef(0);
   const results = useRef({});
+  useBusy(stage === 'test'); // окна достижений ждут конца теста
 
   const start = () => {
     correct.current = 0; asked.current = 0; results.current = {};
@@ -123,7 +125,7 @@ export default function Placement() {
         <motion.div className="result-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
           <div className="eyebrow">{t('Ваш уровень')}</div>
           <LevelBadge level={final} className="lvl-xl" />
-          <h2>{info.name}</h2>
+          <h1 className="as-h2">{info.name}</h1>
           <p className="muted">{info.desc}</p>
           <div className="pl-results">
             {LEVELS.map((l) => (

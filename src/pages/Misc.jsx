@@ -72,7 +72,7 @@ export function Privacy() {
 
 export function NotFound() {
   return (
-    <Empty icon={<Compass size={36} />} title={t('Страница не найдена')} text={t('Похоже, такой страницы нет.')}>
+    <Empty page icon={<Compass size={36} />} title={t('Страница не найдена')} text={t('Похоже, такой страницы нет.')}>
       <Link to="/" className="btn btn-primary">{t('На главную')}</Link>
     </Empty>
   );

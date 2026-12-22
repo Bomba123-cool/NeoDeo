@@ -140,11 +140,12 @@ export function PageHeader({ title, subtitle, back, actions, eyebrow }) {
   );
 }
 
-export function Empty({ icon, title, text, children }) {
+export function Empty({ icon, title, text, children, page }) {
+  const H = page ? 'h1' : 'h3'; // page — пустое состояние занимает всю страницу и служит её заголовком
   return (
     <div className="empty">
       {icon && <div className="empty-icon">{icon}</div>}
-      <h3>{title}</h3>
+      <H className={page ? 'as-h3' : undefined}>{title}</H>
       {text && <p>{text}</p>}
       {children}
     </div>
@@ -157,13 +158,27 @@ export function Spinner({ label = t('Загрузка…') }) {
 
 export function Modal({ open, onClose, title, children, actions }) {
   const ref = useRef(null);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => e.key === 'Escape' && onClose?.();
+    const before = document.activeElement;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { close.current?.(); return; }
+      if (e.key !== 'Tab' || !ref.current) return;
+      // Tab ходит по кругу внутри окна и не уходит на страницу под ним
+      const list = [...ref.current.querySelectorAll('a[href], button, input, select, textarea, [tabindex="0"]')].filter((el) => !el.disabled && el.offsetParent);
+      const first = list[0], last = list[list.length - 1], at = document.activeElement;
+      if (!first) { e.preventDefault(); return; }
+      if (!ref.current.contains(at) || (e.shiftKey ? at === first || at === ref.current : at === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    };
     document.addEventListener('keydown', onKey);
     ref.current?.focus();
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (before?.isConnected) before.focus?.({ preventScroll: true });
+    };
+  }, [open]);
   return (
     <AnimatePresence>
       {open && (

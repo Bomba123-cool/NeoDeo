@@ -89,7 +89,7 @@ export function lev(a, b) {
   return prev[b.length];
 }
 
-// Проверка письменного ответа: 'exact' | 'article' (забыт артикль) | 'typo' | 'wrong'
+// Проверка письменного ответа: 'exact' | 'article' (забыт артикль) | 'typo' | 'de-het' (слово верное, артикль не тот) | 'wrong'
 export function checkTyped(input, answers) {
   const got = normalize(input);
   if (!got) return 'wrong';
@@ -98,7 +98,11 @@ export function checkTyped(input, answers) {
   const noArt = (s) => s.replace(/^(de|het)\s+/, '');
   if (list.some((a) => noArt(a) !== a && noArt(a) === got)) return 'article';
   const tol = (len) => (len >= 12 ? 2 : len >= 5 ? 1 : 0);
-  if (list.some((a) => lev(a, got) <= tol(a.length))) return 'typo';
+  // de вместо het — не опечатка: у длинных слов разница в две буквы раньше проходила как «почти правильно»
+  const art = (s) => /^(de|het)\s/.exec(s)?.[1] || '';
+  const swapped = (a) => !!art(a) && !!art(got) && art(a) !== art(got);
+  if (list.some((a) => !swapped(a) && lev(a, got) <= tol(a.length))) return 'typo';
+  if (list.some((a) => swapped(a) && lev(noArt(a), noArt(got)) <= tol(noArt(a).length))) return 'de-het';
   return 'wrong';
 }
 

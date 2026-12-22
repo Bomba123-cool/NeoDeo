@@ -11,6 +11,7 @@ import { Session, SessionTop } from '../exercises/Session.jsx';
 import * as G from '../exercises/generators.js';
 import { strength } from '../lib/srs.js';
 import { speak } from '../lib/speech.js';
+import { useBusy } from '../lib/celebrate.js';
 import { sfx } from '../lib/sounds.js';
 import { cx, shuffle, pl } from '../lib/utils.js';
 import { useNavigate } from 'react-router';
@@ -116,6 +117,7 @@ function Cards({ topic }) {
   const [reverse, setReverse] = useState(false);
   const w = deck[i];
   const done = i >= deck.length;
+  useBusy(!done); // окна достижений ждут конца колоды
 
   const rate = (knows) => {
     sfx.tap();
@@ -124,7 +126,11 @@ function Cards({ topic }) {
     setDir(1); setFlip(false);
     const ni = i + 1;
     setI(ni);
-    if (ni >= deck.length) { addXP(Math.max(5, stats.know * 2)); finishExercise(`${topic.id}:cards`, Math.round(((stats.know + (knows ? 1 : 0)) / deck.length) * 100)); }
+    if (ni >= deck.length) {
+      const know = stats.know + (knows ? 1 : 0);
+      addXP(Math.max(5, know * 2));
+      finishExercise(`${topic.id}:cards`, Math.round((know / deck.length) * 100));
+    }
   };
   const flipCard = () => { setFlip((f) => !f); if (!flip && !reverse) speak(w.nl); if (flip && reverse) speak(w.nl); };
 
@@ -138,7 +144,7 @@ function Cards({ topic }) {
         <div className="session-body center">
           <div className="result-card">
             <div className="big-emoji">{topic.icon}</div>
-            <h2>{t('Колода пройдена!')}</h2>
+            <h1 className="as-h2">{t('Колода пройдена!')}</h1>
             <p className="muted">{t('Знаю: {know} · Ещё учу: {learn}', { know: stats.know, learn: stats.learn })}</p>
             <p className="small muted">{t('Слова, которые вы ещё учите, появятся в разделе «Повторение».')}</p>
             <div className="row center gap-s wrap">
