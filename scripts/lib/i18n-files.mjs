@@ -57,6 +57,7 @@ export async function contentByFile(course) {
 // Эти файлы не проверяются: учебный контент (у него свои словари), картинки (ключи — русские
 // слова), сам модуль переводов и админка (ею пользуется только владелец сайта).
 const UI_SKIP = [
+  /^src\/data\/talks\.js$/, // переводы внутри файла, полноту проверяет scripts/check-path.mjs
   /^src\/i18n\//,
   /^src\/data\/(a1|levels|extra|vocab|grammar|texts|songs|pictures|localize|split|nl)\.js$/,
   /^src\/data\/en\//,

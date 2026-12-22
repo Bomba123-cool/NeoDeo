@@ -6,6 +6,8 @@ import { useStore } from '../lib/store.js';
 import { LEVELS, LEVEL_IDS, topicsOf, grammarOf, textsOf, levelInfo, SENTENCES, GAPS, CATALOG, isFreeLevel, shownLevel } from '../data/index.js';
 import { PageHeader, Segmented, LevelBadge } from '../components/ui.jsx';
 import { TopicCard } from './Home.jsx';
+import { talksOf } from '../data/talks.js';
+import { LevelPath } from '../components/Path.jsx';
 import { cx, pl } from '../lib/utils.js';
 import { LANG } from '../data/course.js';
 import { usePlus, PlusBanner, LockedTopicCard, LockedRow, LockedTextCard, PLUS_NAME } from '../components/Plus.jsx';
@@ -28,21 +30,23 @@ export default function Learn() {
   const level = LEVEL_IDS.includes(params.get('level')) ? params.get('level') : shownLevel(profileLevel) || 'A1';
   const s = useStore();
   const { open, waiting } = usePlus();
+  const all = params.get('view') === 'all';
+  const go = (patch) => setParams({ level, ...(all ? { view: 'all' } : {}), ...patch }, { replace: true });
   const locked = !open && !isFreeLevel(level);
   const lockedTexts = !open ? CATALOG.texts.filter((t) => t.level === level) : [];
   return (
     <div>
-      <PageHeader title={t('Курс')} subtitle={IS_APP ? t('Начальный и базовый уровни по европейской шкале: от первых слов до простых разговоров.') : t('Четыре уровня по европейской шкале: от первых слов до свободного общения.')} />
+      <PageHeader title={t('Курс')} subtitle={!all && !locked ? null : IS_APP ? t('Начальный и базовый уровни по европейской шкале: от первых слов до простых разговоров.') : t('Четыре уровня по европейской шкале: от первых слов до свободного общения.')} />
       <Segmented
         className="level-seg"
         label={t('Уровень')}
         value={level}
-        onChange={(v) => setParams({ level: v }, { replace: true })}
+        onChange={(v) => go({ level: v })}
         options={LEVELS.map((l) => ({ value: l.id, label: open || isFreeLevel(l.id) ? l.id : `${l.id} 🔒` }))}
       />
       <AnimatePresence mode="wait">
-        <motion.div key={level} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
-          <div className="level-intro">
+        <motion.div key={`${level}:${all}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
+          <div className={cx('level-intro', !all && !locked && 'slim')}>
             <LevelBadge level={level} />
             <div>
               <h2>{levelInfo(level).name}</h2>
@@ -50,7 +54,15 @@ export default function Learn() {
             </div>
           </div>
 
-          {locked && !IS_APP ? (waiting ? <Spinner label={t('Загружаем уроки NeoDeo Plus…')} /> : <LockedLevel level={level} />) : (<>
+          {!locked && (
+            <Segmented
+              className="view-seg" label={t('Как показать курс')} value={all ? 'all' : 'path'}
+              onChange={(v) => setParams(v === 'all' ? { level, view: 'all' } : { level }, { replace: true })}
+              options={[{ value: 'path', label: t('Путь') }, { value: 'all', label: t('По разделам') }]}
+            />
+          )}
+
+          {locked && !IS_APP ? (waiting ? <Spinner label={t('Загружаем уроки NeoDeo Plus…')} /> : <LockedLevel level={level} />) : !all ? <LevelPath level={level} /> : (<>
           <h3 className="section-title">{t('Словарь')}</h3>
           <div className="topic-grid">{topicsOf(level).map((t) => <TopicCard key={t.id} t={t} s={s} />)}</div>
 
@@ -76,6 +88,19 @@ export default function Learn() {
                 <b>{tx.title}</b>
                 <span className="muted small" lang={LANG}>{tx.nl}</span>
                 <span className="tag">{tx.kind === 'dialog' ? t('Диалог') : t('Текст')}{s.done[`text:${tx.id}`] ? ` · ${t('прочитан')}` : ''}</span>
+              </Link>
+            ))}
+          </div>
+          </>}
+
+          {talksOf(level).length > 0 && <>
+          <h3 className="section-title">{t('Разговоры')}</h3>
+          <div className="topic-grid">
+            {talksOf(level).map((x) => (
+              <Link key={x.id} to={`/talk/${x.id}`} className="topic-card">
+                <span className="topic-emoji">{x.icon}</span>
+                <span className="topic-text"><b>{x.title}</b><span className="muted small" lang={LANG}>{x.nl}</span></span>
+                {s.done[`talk:${x.id}`] && <Check size={20} className="c-ok" />}
               </Link>
             ))}
           </div>

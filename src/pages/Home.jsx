@@ -5,13 +5,15 @@ import { Flame, Repeat2, ArrowRight, Target, BookOpen, Puzzle, BookText, Music, 
 import { useStore, todayXP, currentStreak, dueIds, knownCount, laterCount } from '../lib/store.js';
 import { useAuth } from '../lib/auth.jsx';
 import { Ring, Bar, LevelBadge } from '../components/ui.jsx';
-import { TOPICS, topicsOf, grammarOf, textsOf, levelInfo, ACHIEVEMENTS, WORDS, CATALOG, isFreeLevel, packInstalled, shownLevel } from '../data/index.js';
+import { grammarOf, levelInfo, ACHIEVEMENTS, WORDS, isFreeLevel, packInstalled, shownLevel } from '../data/index.js';
 import { IS_APP } from '../lib/app.js';
-import { LockedTopicCard } from '../components/Plus.jsx';
 import { greeting, pl, plural, addDays, today, cx } from '../lib/utils.js';
 import { accountsEnabled } from '../lib/backend.js';
 import { LANG, COURSE } from '../data/course.js';
 import { QuestsCard, ChestCard, ChestHint, LevelStat, WhatsNew } from '../components/HomeExtras.jsx';
+import { stepInfo } from '../components/Path.jsx';
+import { Neo } from '../components/Neo.jsx';
+import { currentStep, stepDone } from '../lib/path.js';
 import { NewBadge } from '../components/NewBadge.jsx';
 import { t } from '../i18n/index.js';
 
@@ -31,16 +33,16 @@ function nextStep(s) {
     if (due) return { to: '/review', icon: Repeat2, title: t('Повторить {words}', { words: pl(due, 'слово', 'слова', 'слов') }), text: t('Закрепите изученное.'), cta: t('Повторить') };
     return { to: '/premium', icon: Crown, emoji: '👑', title: t('Уровень {level} — в NeoDeo Plus', { level }), text: t('Темы, грамматика, тексты и песни уровней B1–B2 открываются с подпиской. Уровни A1–A2 остаются бесплатными.'), cta: t('Подробнее') };
   }
-  if (due >= 5) return { to: '/review', icon: Repeat2, title: t('Повторить {words}', { words: pl(due, 'слово', 'слова', 'слов') }), text: t('Интервальное повторение закрепит слова в долгой памяти.'), cta: t('Повторить') };
-  const topic = topicsOf(level).find((t) => topicProgress(s, t) < 0.8);
-  const lesson = grammarOf(level).find((g) => !s.done[`grammar:${g.id}`]);
-  const learned = topic ? topicProgress(s, topic) : 1;
-  if (topic && (!lesson || learned < 0.5 || Object.keys(s.done).length % 2 === 1)) {
-    return { to: `/topic/${topic.id}/lesson`, icon: BookOpen, emoji: topic.icon, title: topic.title, text: learned ? t('Выучено {pct}% слов темы. Продолжим!', { pct: Math.round(learned * 100) }) : t('Новая тема: слова, аудирование и письмо.'), cta: learned ? t('Продолжить урок') : t('Начать урок') };
+  const cur = currentStep(s, level);
+  if (cur) {
+    const { unit, step } = cur;
+    const { title, sub, nl } = stepInfo(step);
+    const started = Object.keys(s.known).length > 0;
+    return {
+      to: step.to, emoji: unit.topic.icon, title: unit.topic.title, text: title === sub ? sub : <>{title}: <span lang={nl ? LANG : undefined}>{sub}</span></>,
+      cta: started ? t('Продолжить') : t('Начать первый урок'), marks: unit.steps.map((x) => (x.key === step.key ? 'now' : stepDone(s, x) ? 'on' : '')), due,
+    };
   }
-  if (lesson) return { to: `/grammar/${lesson.id}`, icon: Puzzle, emoji: lesson.icon, title: lesson.title, text: lesson.summary, cta: t('Открыть урок') };
-  const text = textsOf(level).find((t) => !s.done[`text:${t.id}`]);
-  if (text) return { to: `/texts/${text.id}`, icon: BookText, emoji: text.icon, title: text.title, text: t('Прочитайте текст и ответьте на вопросы.'), cta: t('Читать') };
   if (due) return { to: '/review', icon: Repeat2, title: t('Повторить {words}', { words: pl(due, 'слово', 'слова', 'слов') }), text: t('Закрепите изученное.'), cta: t('Повторить') };
   return { to: '/learn', icon: GraduationCap, title: t('Уровень почти пройден!'), text: t('Загляните в курс и выберите следующий уровень.'), cta: t('К курсу') };
 }
@@ -86,17 +88,27 @@ export default function Home() {
       </motion.section>
 
       <ChestCard />
-      <WhatsNew />
 
       <div className="home-grid">
         <motion.section variants={rise} className="card next-card">
-          <div className="next-icon">{step.emoji || <StepIcon size={26} />}</div>
+          <div className="next-top">
+            <div className="next-icon">{step.emoji || <StepIcon size={26} />}</div>
+            <Neo mood={xpToday >= goal ? 'cheer' : 'happy'} size={88} />
+          </div>
           <div className="next-body">
             <span className="eyebrow">{t('Следующий шаг')}</span>
             <h2>{step.title}</h2>
             <p className="muted">{step.text}</p>
+            {step.marks && (
+              <div className="next-marks" role="img" aria-label={t('Пройдено шагов темы: {n} из {total}', { n: step.marks.filter((m) => m === 'on').length, total: step.marks.length })}>
+                {step.marks.map((m, i) => <i key={i} className={m} />)}
+              </div>
+            )}
           </div>
-          <Link to={step.to} className="btn btn-primary btn-lg">{step.cta} <ArrowRight size={18} /></Link>
+          <div className="next-actions">
+            <Link to={step.to} className="btn btn-primary btn-lg">{step.cta} <ArrowRight size={18} /></Link>
+            {step.due > 0 && <Link to="/review" className="btn btn-secondary btn-lg"><Repeat2 size={18} /> {t('Повторить {words}', { words: pl(step.due, 'слово', 'слова', 'слов') })}</Link>}
+          </div>
         </motion.section>
 
         <motion.section variants={rise} className="card goal-card">
@@ -135,6 +147,8 @@ export default function Home() {
           <p className="small muted">{t('Выучено {pct}% слов уровня', { pct: Math.round(levelPct * 100) })}</p>
         </motion.section>
       </div>
+
+      <WhatsNew />
 
       <motion.h2 variants={rise} className="section-title">{t('Тренировки')}</motion.h2>
       <motion.div variants={rise} className="tiles">
@@ -200,14 +214,6 @@ export default function Home() {
         </motion.section>
       )}
 
-      <motion.h2 variants={rise} className="section-title">{t('Темы уровня {level}', { level })}</motion.h2>
-      <motion.div variants={rise} className="topic-grid">
-        {topicsOf(level).map((t) => <TopicCard key={t.id} t={t} s={s} />)}
-        {!packInstalled() && CATALOG.topics.filter((t) => t.level === level).map((t) => <LockedTopicCard key={t.id} t={t} />)}
-      </motion.div>
-      <p className="muted small center mt">
-        {t('Всего в курсе {topics} тем и {words} слов.', { topics: TOPICS.length + (packInstalled() ? 0 : CATALOG.topics.length), words: WORDS.length + (packInstalled() ? 0 : CATALOG.topics.reduce((n, t) => n + t.count, 0)) })}
-      </p>
     </motion.div>
   );
 }

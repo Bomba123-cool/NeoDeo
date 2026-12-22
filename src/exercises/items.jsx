@@ -1,7 +1,7 @@
 // Виды заданий. Каждое получает item, onAnswer(ok, info) и locked (ответ уже дан).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Mic, Square, Play, Volume2, RotateCcw, Check } from 'lucide-react';
+import { Mic, Square, Play, Volume2, RotateCcw, Check, ArrowRight, Delete } from 'lucide-react';
 import { Nl, SpeakButton } from '../components/ui.jsx';
 import { speak, stopSpeaking, canSpeak, canRecognize, canRecord, recognize, bestMatch, compareTyped, SR_ERRORS, startRecording } from '../lib/speech.js';
 import { checkTyped, normalize, shuffle, cx, lev } from '../lib/utils.js';
@@ -134,7 +134,7 @@ export function TypeItem({ item, onAnswer, locked }) {
     const correct = r === 'wrong' || r === 'exact' ? item.answers[0]
       : item.answers.reduce((best, a) => (lev(normalize(a), got) < lev(normalize(best), got) ? a : best), item.answers[0]);
     onAnswer(r !== 'wrong', {
-      correct, grade: r === 'exact' ? 'good' : r === 'wrong' ? 'again' : 'hard', note,
+      picked: val.trim(), correct, grade: r === 'exact' ? 'good' : r === 'wrong' ? 'again' : 'hard', note,
       showCorrect: r === 'typo' || r === 'article', yours: r === 'typo' ? val.trim() : null,
     });
   };
@@ -161,7 +161,7 @@ export function TypeItem({ item, onAnswer, locked }) {
           maxLength={200}
           aria-label={t('Ваш ответ')}
         />
-        {item.answerLang !== 'ru' && (
+        {item.answerLang !== 'ru' && LANG === 'nl' && (
           <div className="special-keys" aria-label={t('Особые символы')}>
             {SPECIAL.map((ch) => <button key={ch} type="button" className="key" onClick={() => insert(ch)} disabled={!!res} tabIndex={-1}>{ch}</button>)}
           </div>
@@ -194,7 +194,7 @@ export function OrderItem({ item, onAnswer, locked }) {
     const ok = item.answers.some((a) => normalize(a) === got);
     setRes(ok ? 'ok' : 'bad');
     if (ok) speak(item.answers[0]);
-    onAnswer(ok, { correct: item.answers[0] });
+    onAnswer(ok, { correct: item.answers[0], picked: ans.map((x) => x.t).join(' ') });
   };
   return (
     <>
@@ -399,8 +399,142 @@ export function SpeakItem({ item, onAnswer, locked }) {
   );
 }
 
+/* ---------- Знакомство с новым словом (без оценки) ---------- */
+export function IntroItem({ item, onNext, onKnow }) {
+  useEffect(() => {
+    if (!autoplay()) return undefined;
+    const id = setTimeout(() => speak(item.nl), 300);
+    return () => { clearTimeout(id); stopSpeaking(); };
+  }, [item]);
+  useEffect(() => {
+    const fn = (e) => { if (e.key === 'Enter' && !e.target.closest('button, a')) { e.preventDefault(); onNext(); } };
+    const id = setTimeout(() => window.addEventListener('keydown', fn), 200);
+    return () => { clearTimeout(id); window.removeEventListener('keydown', fn); };
+  }, [onNext]);
+  return (
+    <>
+      <div className="prompt intro">
+        {item.img && <motion.span className="intro-pic" aria-hidden="true" initial={{ scale: 0.6, rotate: -8 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 16 }}>{item.img}</motion.span>}
+        <div className="prompt-text is-nl"><Nl text={item.nl} /></div>
+        {item.tr && <div className="translit">[{item.tr}]</div>}
+        <div className="intro-ru">{item.ru}</div>
+        <div className="row center gap-s"><SpeakButton text={item.nl} size="md" /><SpeakButton text={item.nl} slow size="md" /></div>
+        {item.example && (
+          <div className="intro-ex">
+            <span lang={LANG}>{item.example.nl}</span>
+            <span className="muted small">{item.example.ru}</span>
+          </div>
+        )}
+      </div>
+      <div className="intro-actions">
+        <button type="button" className="btn btn-ghost btn-lg" onClick={onKnow}>{t('Уже знаю')}</button>
+        <button type="button" className="btn btn-primary btn-lg grow" onClick={onNext}>{t('Дальше')} <ArrowRight size={18} /></button>
+      </div>
+    </>
+  );
+}
+
+/* ---------- Слово → картинка ---------- */
+export function PictureItem({ item, onAnswer, locked }) {
+  const [picked, setPicked] = useState(null);
+  const done = picked != null || locked;
+  const choose = (o) => {
+    if (done) return;
+    setPicked(o.ru);
+    onAnswer(o.ru === item.answer, { correct: item.answer, picked: o.ru });
+  };
+  useDigitKeys(item.options.length, (i) => choose(item.options[i]), !done);
+  return (
+    <>
+      <Prompt prompt={item.prompt} />
+      <div className="pics">
+        {item.options.map((o, i) => (
+          <motion.button
+            key={o.ru} type="button" disabled={done} onClick={() => choose(o)} aria-label={o.ru}
+            className={cx('pic', done && (o.ru === item.answer ? 'correct' : o.ru === picked ? 'wrong' : 'dim'))}
+            initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1, transition: { delay: 0.04 * i } }} whileTap={!done ? { scale: 0.96 } : undefined}
+          >
+            <span className="pic-img" aria-hidden="true">{o.img}</span>
+            <span className={cx('pic-ru', done && 'on')} aria-hidden={!done}>{o.ru}</span>
+          </motion.button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/* ---------- Слово из букв ---------- */
+export function SpellItem({ item, onAnswer, locked }) {
+  const tiles = useMemo(() => {
+    const all = item.letters.map((ch, i) => ({ ch, i }));
+    let s = shuffle(all);
+    for (let k = 0; k < 5 && s.map((x) => x.ch).join('') === item.letters.join(''); k++) s = shuffle(all);
+    return s;
+  }, [item]);
+  const [art, setArt] = useState(null);
+  const [used, setUsed] = useState([]); // номера плиток по порядку
+  const [res, setRes] = useState(null);
+  const off = !!res || locked;
+  const put = (i) => { if (!off) setUsed((u) => (u.includes(i) ? u : [...u, i])); };
+  const back = () => { if (!off) setUsed((u) => u.slice(0, -1)); };
+  const full = used.length === item.letters.length && (!item.art || art);
+  const word = used.map((i) => item.letters[i]).join('');
+  const check = () => {
+    if (off || !full) return;
+    const okWord = normalize(word) === normalize(item.letters.join(''));
+    const okArt = !item.art || art === item.art;
+    const ok = okWord && okArt;
+    setRes(ok ? 'ok' : 'bad');
+    if (ok) speak(item.nl);
+    onAnswer(ok, { correct: item.nl, picked: word, note: okWord && !okArt ? t('Слово верное, но артикль другой.') : null });
+  };
+  // С клавиатуры компьютера: буквы, Backspace и Enter
+  const keys = useRef(null);
+  keys.current = (e) => {
+    if (off || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Backspace') { e.preventDefault(); back(); return; }
+    if (e.key === 'Enter') { if (full && !e.target.closest('button, a')) { e.preventDefault(); check(); } return; }
+    const hit = tiles.find((x) => !used.includes(x.i) && normalize(x.ch) === normalize(e.key));
+    if (e.key.length === 1 && hit) put(hit.i);
+  };
+  useEffect(() => {
+    const fn = (e) => keys.current(e);
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, []);
+  return (
+    <>
+      <div className="prompt">
+        {item.img && <span className="spell-pic" aria-hidden="true">{item.img}</span>}
+        <div className="prompt-text">{item.ru}</div>
+      </div>
+      <div className={cx('spell-line', res && `build-${res}`)} aria-label={t('Ваш ответ')} aria-live="polite">
+        {item.art && <span className={cx('spell-art', art && `art-${art}`)}>{art || '…'}</span>}
+        {item.letters.map((_, i) => <span key={i} className={cx('spell-slot', used[i] != null && 'on')}>{used[i] != null ? item.letters[used[i]] : ''}</span>)}
+      </div>
+      {item.art && (
+        <div className="row center gap-s" role="group" aria-label={t('Артикль')}>
+          {['de', 'het'].map((a) => <button key={a} type="button" className={cx('chip-word spell-art-btn', art === a && 'in')} aria-pressed={art === a} disabled={off} onClick={() => setArt(a)} lang={LANG}>{a}</button>)}
+        </div>
+      )}
+      <div className="spell-tiles">
+        {tiles.map((x) => <button key={x.i} type="button" className="spell-tile" disabled={off || used.includes(x.i)} onClick={() => put(x.i)} lang={LANG}>{x.ch}</button>)}
+      </div>
+      {!res && (
+        <div className="row gap-s">
+          <button type="button" className="btn btn-ghost" onClick={back} disabled={!used.length} aria-label={t('Стереть букву')}><Delete size={20} /></button>
+          <button type="button" className="btn btn-primary grow" onClick={check} disabled={!full}>{t('Проверить')}</button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function Item(props) {
   switch (props.item.kind) {
+    case 'intro': return <IntroItem {...props} />;
+    case 'picture': return <PictureItem {...props} />;
+    case 'spell': return <SpellItem {...props} />;
     case 'choice': return <ChoiceItem {...props} />;
     case 'type': return <TypeItem {...props} />;
     case 'order': return <OrderItem {...props} />;

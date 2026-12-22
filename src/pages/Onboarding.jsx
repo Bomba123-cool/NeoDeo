@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Sprout, GraduationCap, ListChecks, Bell, Mail, Check } from 'lucide-react';
 import { GOALS, DAILY_GOALS, LEVELS, WORDS, GRAMMAR } from '../data/index.js';
 import { IS_APP } from '../lib/app.js';
-import { useStore, updateProfile, setOnboarded } from '../lib/store.js';
+import { useStore, updateProfile, setOnboarded, getState } from '../lib/store.js';
+import { currentStep } from '../lib/path.js';
 import { accountsEnabled, emailReady } from '../lib/backend.js';
 import { useAuth } from '../lib/auth.jsx';
 import { RegisterForm } from './Auth.jsx';
@@ -13,6 +14,7 @@ import { Switch, LevelBadge } from '../components/ui.jsx';
 import { cx, userTimezone } from '../lib/utils.js';
 import { COURSE, COURSES, LANG, saveLang } from '../data/course.js';
 import { t } from '../i18n/index.js';
+import { Neo } from '../components/Neo.jsx';
 import { UiLangChoice } from '../components/UiLang.jsx';
 
 const DAYS = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
@@ -36,7 +38,9 @@ export default function Onboarding() {
     if (start === 'zero') updateProfile({ level: 'A1' });
     updateProfile({ timezone: userTimezone() });
     setOnboarded(true);
-    navigate(start === 'test' ? '/test' : '/', { replace: true });
+    // С нуля — сразу первый урок: слова на главной подождут
+    const first = start === 'zero' ? currentStep(getState(), 'A1')?.step.to : null;
+    navigate(start === 'test' ? '/test' : first || '/', { replace: true });
   };
   const canNext = id === 'goals' ? p.goals.length > 0 : id === 'level' ? !!start && (start !== 'pick' || !!p.level) : id === 'rhythm' ? p.studyDays.length > 0 : true;
   const isLast = step === steps.length - 1;
@@ -70,7 +74,7 @@ export default function Onboarding() {
             {id === 'welcome' && (
               <div className="onb-welcome">
                 <div className="onb-ui-lang"><UiLangChoice /></div>
-                <motion.div className="onb-logo" initial={{ scale: 0.6, rotate: -12, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>N</motion.div>
+                <motion.div className="onb-neo" initial={{ scale: 0.6, rotate: -12, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}><Neo mood="cheer" size={128} /></motion.div>
                 <h1>{t('Языки — {accent}', { accent: <span className="accent-text">{IS_APP ? t('с нуля до A2') : t('с нуля до B2')}</span> })}</h1>
                 <p className="lead muted">{IS_APP ? t('Слова с картинками, грамматика на русском, произношение и умное повторение. Бесплатно.') : t('Слова с картинками, грамматика на русском, живые тексты, произношение и умное повторение. Бесплатно.')}</p>
                 <div className="onb-features">

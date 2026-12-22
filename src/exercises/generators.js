@@ -1,7 +1,7 @@
 // Генераторы заданий для разных упражнений
 import { WORDS, WORD, SENTENCES, GAPS, LEVEL_IDS, FREE_LEVELS, wordsOf } from '../data/index.js';
-import { pickFresh, getState } from '../lib/store.js';
-import { shuffle, sample, seeded } from '../lib/utils.js';
+import { pickFresh, getState, dueIds } from '../lib/store.js';
+import { shuffle, sample, seeded, normalize, splitArticle } from '../lib/utils.js';
 import { COURSE, LANG } from '../data/course.js';
 import { t, UI } from '../i18n/index.js';
 
@@ -59,6 +59,86 @@ export const matchItem = (words) => ({
   uid: uid('match'), kind: 'match', title: t('Найдите пары'),
   pairs: words.map((w) => ({ id: w.id, nl: w.nl, ru: w.ru })),
 });
+
+/* ---------- Шаг пути: сначала показываем слово, потом спрашиваем ---------- */
+const escapeRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Предложение курса, в котором встречается слово
+function exampleFor(w) {
+  const key = splitArticle(w.nl).rest.replace(/[.!?]$/, '');
+  if (key.length < 2) return null;
+  const re = new RegExp(`(^|[^\\p{L}])${escapeRe(key)}($|[^\\p{L}])`, 'iu');
+  for (const l of LEVEL_IDS.slice(0, LEVEL_IDS.indexOf(w.level) + 1)) {
+    const hit = (SENTENCES[l] || []).find((x) => re.test(x.nl) && normalize(x.nl) !== normalize(w.nl));
+    if (hit) return { nl: hit.nl, ru: hit.ru };
+  }
+  return null;
+}
+export const wordIntro = (w) => ({
+  uid: uid(w.id), kind: 'intro', wordId: w.id, title: t('Новое слово'), nl: w.nl, ru: w.ru, tr: translit(w), img: w.img || null, example: exampleFor(w),
+});
+// Слово → картинка. null, если для слова или вариантов не хватает разных картинок
+export function wordPicture(w) {
+  if (!w.img) return null;
+  const pool = [...shuffle(WORDS.filter((x) => x.topic === w.topic)), ...shuffle(WORDS.filter((x) => x.level === w.level && x.topic !== w.topic))];
+  const others = [];
+  for (const x of pool) {
+    if (others.length >= 3) break;
+    if (x.img && x.img !== w.img && x.ru !== w.ru && !others.some((o) => o.img === x.img || o.ru === x.ru)) others.push(x);
+  }
+  if (others.length < 3) return null;
+  return {
+    uid: uid(w.id), kind: 'picture', wordId: w.id, title: t('Выберите картинку'),
+    prompt: { text: w.nl, lang: 'nl', speak: w.nl, translit: translit(w) },
+    options: shuffle([w, ...others]).map((x) => ({ img: x.img, ru: x.ru })), answer: w.ru,
+  };
+}
+// Собрать слово из букв (у существительных ещё и выбрать артикль). null — если слово для этого не подходит
+export function wordSpell(w) {
+  const { art, rest } = splitArticle(w.nl);
+  if (!/^\p{L}{3,9}$/u.test(rest)) return null;
+  return { uid: uid(w.id), kind: 'spell', wordId: w.id, title: t('Соберите слово из букв'), ru: w.ru, img: w.img || null, art, letters: [...rest], nl: w.nl };
+}
+const wordOrder = (w) => {
+  const tokens = w.nl.split(' ');
+  if (tokens.length < 3) return null;
+  return { uid: uid(w.id), kind: 'order', wordId: w.id, title: t('Составьте фразу'), ru: w.ru, tokens, answers: [w.nl] };
+};
+const wordRecall = (w, hard) => wordOrder(w) || (hard ? wordType(w) : wordSpell(w)) || wordType(w);
+// В памяти слово отмечаем один раз за урок — по последнему заданию (last !== false)
+const soft = (item) => ({ ...item, last: false });
+
+export function stepItems(words) {
+  const s = getState();
+  const items = [];
+  // 1. Знакомство парами: два новых слова, затем вопрос по каждому
+  for (let i = 0; i < words.length; i += 2) {
+    const pair = words.slice(i, i + 2);
+    items.push(...pair.filter((w) => !s.known[w.id]).map(wordIntro));
+    items.push(...shuffle(pair).map((w) => soft(wordPicture(w) || wordChoice(w, 'nl2ru'))));
+  }
+  // 2. Узнавание: пары, на слух и с родного языка
+  if (words.length >= 3) items.push(matchItem(words.slice(0, 5)));
+  items.push(...sample(words, Math.ceil(words.length * 0.6)).map((w, i) => soft(i % 2 ? wordListen(w) : wordChoice(w, 'ru2nl'))));
+  // 3. До трёх слов из прошлых уроков, которые пора повторить
+  const mine = new Set(words.map((w) => w.id));
+  const old = dueIds(s).filter((id) => !mine.has(id)).slice(0, 3);
+  items.push(...reviewItems(old).map((x) => ({ ...x, review: true })));
+  // 4. Вспоминаем без подсказок
+  items.push(...shuffle(words).map((w, i) => wordRecall(w, i % 3 === 2)));
+  return items;
+}
+export const checkItems = (topic) => shuffle(topic.words).map((w, i) =>
+  (i % 3 === 0 ? wordChoice(w, 'ru2nl') : i % 3 === 1 ? wordListen(w) : wordRecall(w, true)));
+
+// Что на самом деле значит выбранный по ошибке вариант: [слово, перевод] или null
+export function explainWrong(item, picked) {
+  if (!picked || !item.wordId || !WORD[item.wordId]) return null;
+  const got = normalize(picked);
+  const own = WORD[item.wordId];
+  const hit = (list) => list.find((w) => w.id !== own.id && (normalize(w.nl) === got || normalize(w.ru) === got));
+  const w = hit(WORDS.filter((x) => x.topic === own.topic)) || hit(WORDS);
+  return w && normalize(w.nl) !== normalize(own.nl) && normalize(w.ru) !== normalize(own.ru) ? [w.nl, w.ru] : null;
+}
 
 /* ---------- Упражнения по теме ---------- */
 export function lessonItems(topic) {

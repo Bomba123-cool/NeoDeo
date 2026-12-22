@@ -1,5 +1,11 @@
 // Перевод интерфейса (en) для src/data/whatsnew.js. Ключ — русская фраза из t() или формы pl() через «|».
 export default {
+  "Путь, новые уроки и Нео": "The path, new lessons and Neo",
+  "Курс стал путём из коротких шагов: видно, что пройдено и что дальше. Ничего не заблокировано": "The course is now a path of short steps: see what is done and what comes next. Nothing is locked",
+  "Урок сначала знакомит с новыми словами, потом спрашивает: картинки, буквы, слух": "Lessons introduce new words first, then test you with pictures, letters and audio",
+  "Разговоры: Нео играет официанта, врача или прохожего, а вы выбираете, что ответить": "Conversations: Neo plays a waiter, a doctor or a passer-by, and you choose what to say",
+  "После ошибки видно, что значит слово, которое вы выбрали": "After a mistake you see what the word you picked means",
+  "Знаете тему? Сдайте её сразу одной проверкой": "Know a topic already? Pass it with a single check",
   "Подписка NeoDeo Plus: уровни B1–B2, тексты, диалоги и песни. 4,99 € в месяц или 39,99 € в год": "NeoDeo Plus subscription: levels B1–B2, texts, dialogues and songs. €4.99 a month or €39.99 a year",
   "Уровни A1–A2, повторение, тест на уровень, друзья и «Вызов дня» остаются бесплатными": "Levels A1–A2, review, the placement test, friends and the “Daily challenge” stay free",
   "Промокоды: введите код на странице NeoDeo Plus": "Promo codes: enter your code on the NeoDeo Plus page",

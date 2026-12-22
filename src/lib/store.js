@@ -221,6 +221,10 @@ export function addXP(n) {
 // Ответ по слову: добавляет его в «выученные» и в очередь повторения
 export function answerWord(id, grade) {
   if (!WORD[id]) return;
+  // Срок повторения ещё не пришёл: верный ответ не удлиняет интервал, иначе несколько
+  // упражнений подряд за один вечер отодвинули бы слово на недели
+  const early = state.srs[id];
+  if (grade !== 'again' && state.known[id] && early && early.d > today()) return;
   setState((s) => {
     const card = review(s.srs[id] || (grade === 'again' ? null : newCard()), grade);
     const known = grade === 'again' ? s.known : { ...s.known, [id]: 1 };

@@ -13,6 +13,7 @@ export default {
   "Не совсем": "Not quite",
   "Правильно: {answer}": "Correct answer: {answer}",
   "Вы написали: {answer}": "You wrote: {answer}",
+  "А {word} — это «{meaning}»": "{word} means “{meaning}”",
   "Комбо ×{n}! +{xp} XP": "Combo ×{n}! +{xp} XP",
   "Дальше": "Continue",
   "Верно!": "Correct!",
@@ -31,7 +32,9 @@ export default {
   "Лучшее комбо ×{n}": "Best combo ×{n}",
   " · +{xp} XP бонус": " · +{xp} XP bonus",
   "Цель дня": "Daily goal",
+  "Новые слова": "New words",
   "Ошибки ({n})": "Mistakes ({n})",
   "Ещё раз": "Try again",
+  "К курсу": "Back to course",
   "Аудирование": "Listening",
 };

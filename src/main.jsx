@@ -12,6 +12,8 @@ import Home from './pages/Home.jsx';
 import Learn from './pages/Learn.jsx';
 import Topic, { TopicPractice } from './pages/Topic.jsx';
 import Practice from './pages/Practice.jsx';
+import Step from './pages/Step.jsx';
+import Talk from './pages/Talk.jsx';
 import { GrammarList, GrammarLesson, GrammarPractice } from './pages/Grammar.jsx';
 import { TextList, TextReader, TextQuiz } from './pages/Texts.jsx';
 import { MusicList, SongPage, SongPractice } from './pages/Music.jsx';
@@ -99,6 +101,8 @@ const router = createHashRouter([
         element: <FocusLayout />,
         children: [
           { path: 'topic/:id/:mode', element: <TopicPractice /> },
+          { path: 'path/:topic/:step', element: <Step /> },
+          { path: 'talk/:id', element: <Talk /> },
           { path: 'practice/:level/:mode', element: <Practice /> },
           { path: 'grammar/:id/practice', element: <GrammarPractice /> },
           ...(IS_APP ? [] : [

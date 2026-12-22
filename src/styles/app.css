@@ -1253,3 +1253,139 @@ td[lang='nl'] { font-weight: 600; }
   .frame-tile { padding: 12px 4px 8px; }
   .frame-tile b, .frame-tile .muted { font-size: 0.74rem; overflow-wrap: anywhere; }
 }
+
+/* ---------- Нео, персонаж ---------- */
+.neo { flex: none; display: block; overflow: visible; }
+.neo-skin { fill: var(--accent); }
+.neo-shine { fill: none; stroke: #fff; stroke-opacity: 0.55; stroke-width: 5; stroke-linecap: round; }
+.neo-line { fill: none; stroke: #16171c; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.neo-open { fill: #16171c; }
+.neo-eyes { transform-origin: 60px 51px; animation: neo-blink 4.6s infinite; }
+.neo-cheer .neo-eyes { animation: none; }
+.neo-body { transform-origin: 60px 110px; }
+.neo-happy .neo-body { animation: neo-bob 3.2s ease-in-out infinite; }
+.neo-cheer .neo-body { animation: neo-jump 0.7s var(--ease) 2; }
+.neo-sad .neo-body { transform: rotate(-5deg); }
+@keyframes neo-blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
+@keyframes neo-bob { 50% { transform: translateY(-3px) rotate(2deg); } }
+@keyframes neo-jump { 40% { transform: translateY(-12px) scale(1.04, 0.98); } 80% { transform: scale(1.03, 0.95); } }
+@media (prefers-reduced-motion: reduce) { .neo * { animation: none !important; } }
+[data-motion='reduced'] .neo * { animation: none !important; }
+
+/* ---------- Путь по курсу: диалог ---------- */
+.view-seg { margin: 14px 0 18px; }
+.path { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
+.path-done { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r); background: var(--ok-soft); color: var(--ink); font: inherit; font-weight: 650; cursor: pointer; }
+.path-done svg:first-child { color: var(--ok); }
+.path-done .unit-arrow { margin-left: auto; }
+.path-end { display: flex; align-items: center; gap: 18px; }
+.path-end h3, .path-end p { margin: 0; }
+.unit { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.unit-h { margin: 0; font-size: inherit; letter-spacing: 0; }
+.unit-head { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.unit-head .topic-text { flex: 1; min-width: 0; }
+.unit-arrow { flex: none; color: var(--muted); transition: transform 0.24s var(--ease); }
+[aria-expanded='true'] > .unit-arrow { transform: rotate(180deg); }
+.unit-body { overflow: hidden; }
+.talk { list-style: none; margin: 0; padding: 18px 16px 4px; display: flex; flex-direction: column; gap: 12px; background: var(--surface-2); border-top: 1px solid var(--line); }
+.say-row { display: flex; align-items: flex-end; gap: 8px; }
+.say-row.right { justify-content: flex-end; }
+.say-row.right .neo { order: 2; transform: scaleX(-1); }
+.say { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; width: min(82%, 400px); min-height: 60px; padding: 12px 16px 12px 12px; background: var(--surface); border: 1.5px solid var(--line-2); border-radius: 20px; color: var(--ink); transition: border-color 0.18s, transform 0.18s; }
+.left .say { border-bottom-left-radius: 5px; }
+.right .say { border-bottom-right-radius: 5px; }
+.say:active { transform: scale(0.98); }
+.say-icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-2); color: var(--muted); }
+.say-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.say-text .small { overflow-wrap: anywhere; }
+.say.done { background: var(--ok-soft); border-color: transparent; }
+.say.done .say-icon { background: var(--ok); color: #fff; }
+.say.current { flex: 1; width: auto; border: 2px solid var(--accent); box-shadow: 0 10px 26px -16px var(--accent); }
+.say.current .say-icon { background: var(--accent-soft); color: var(--accent-text); }
+.say-go { width: 100%; }
+@media (hover: hover) { .say:hover { border-color: var(--accent); } }
+.unit-foot { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 12px; background: var(--surface-2); }
+
+/* ---------- Главная: следующий шаг ---------- */
+.next-top { display: flex; align-items: flex-end; justify-content: space-between; position: relative; z-index: 1; }
+.next-marks { display: flex; gap: 5px; margin-top: 14px; }
+.next-marks i { flex: 1; max-width: 46px; height: 8px; border-radius: 4px; background: var(--bg-2); }
+.next-marks i.on { background: var(--ok); }
+.next-marks i.now { background: var(--accent); }
+.next-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---------- Новые задания урока ---------- */
+.item-anim { display: flex; flex-direction: column; gap: 18px; }
+.intro { padding: 30px 20px 24px; gap: 10px; }
+.intro-pic { font-size: 5.4rem; line-height: 1.1; }
+.intro-ru { font-size: 1.2rem; font-weight: 600; color: var(--ink-2); }
+.intro-ex { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); font-weight: 600; }
+.intro-actions { display: flex; gap: 10px; }
+.pics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pic { min-height: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; border-radius: var(--r-lg); border: 1.5px solid var(--line-2); box-shadow: 0 2px 0 var(--line-2); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.pic:disabled { cursor: default; }
+.pic-img { font-size: 3.4rem; line-height: 1.15; }
+.pic-ru { font-size: 0.92rem; line-height: 1.25; visibility: hidden; }
+.pic-ru.on { visibility: visible; }
+.pic.correct { border-color: var(--ok); background: var(--ok-soft); box-shadow: 0 2px 0 var(--ok); }
+.pic.wrong { border-color: var(--bad); background: var(--bad-soft); box-shadow: 0 2px 0 var(--bad); }
+.pic.dim { opacity: 0.45; }
+@media (hover: hover) { .pic:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 2px 0 var(--accent); } }
+.spell-pic { font-size: 3rem; line-height: 1.1; }
+.spell-line { display: flex; justify-content: center; align-items: center; gap: 5px; min-height: 68px; padding: 10px; border-radius: var(--r); border: 2px dashed var(--line-2); background: var(--surface-2); }
+.spell-art { min-width: 38px; margin-right: 8px; font-size: 1.3rem; font-weight: 700; text-align: center; color: var(--faint); }
+.spell-slot { flex: 0 1 34px; min-width: 0; height: 42px; display: grid; place-items: center; border-bottom: 3px solid var(--line-2); font-size: 1.4rem; font-weight: 700; }
+.spell-slot.on { border-color: var(--accent); }
+.spell-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.spell-tile { width: 50px; height: 52px; border-radius: var(--r-sm); border: 1.5px solid var(--line-2); box-shadow: 0 3px 0 var(--line-2); background: var(--surface); color: var(--ink); font: inherit; font-size: 1.35rem; font-weight: 700; cursor: pointer; }
+.spell-tile:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--line-2); }
+.spell-tile:disabled { opacity: 0.25; cursor: default; }
+.spell-art-btn { min-width: 74px; }
+.result-top { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.result-pct { font-size: 1.7rem; }
+.result-words { width: 100%; text-align: left; padding: 14px 16px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
+.result-words ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.result-words li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-weight: 600; }
+.result-words li .muted { font-weight: 500; }
+@media (max-width: 520px) {
+  .next-actions .btn { width: 100%; }
+  .path-end { flex-direction: column; text-align: center; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.onb-neo { display: grid; place-items: center; margin-bottom: 6px; }
+.level-intro.slim h2 { font-size: 1.1rem; }
+.level-intro.slim p { font-size: 0.9rem; line-height: 1.4; }
+.level-intro.slim .lvl { min-width: 44px; height: 34px; font-size: 1rem; }
+@media (max-width: 640px) {
+  .level-seg { margin-bottom: 14px; }
+  .page-head:has(+ .level-seg) { margin-bottom: 14px; }
+  /* Урок на телефоне: карточка вопроса занимает свободное место, ответы — под большим пальцем */
+  .session-body { padding: 12px 0 calc(116px + env(safe-area-inset-bottom)); }
+  .session-body > .item, .item > .item-anim { flex: 1; }
+  .item-anim > .prompt { flex: 1 1 auto; justify-content: center; max-height: 440px; }
+  .item-anim > .prompt:has(.small-title) { flex: none; }
+  .intro-pic { font-size: 6.6rem; }
+}
+
+/* ---------- Разговор ---------- */
+.chat-body { padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important; }
+.chat { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.chat-who { margin: 0 0 -6px 52px; font-weight: 650; }
+.chat-turn { display: flex; flex-direction: column; gap: 12px; }
+.chat-row { display: flex; align-items: flex-end; gap: 8px; }
+.chat-row.me { justify-content: flex-end; }
+.chat-bubble { display: flex; flex-direction: column; gap: 2px; max-width: min(78%, 440px); padding: 12px 16px; border-radius: 20px 20px 20px 5px; background: var(--surface); border: 1.5px solid var(--line-2); font-weight: 600; font-size: 1.05rem; line-height: 1.35; }
+.chat-bubble .small { font-weight: 500; }
+.chat-row.me .chat-bubble { border-radius: 20px 20px 5px 20px; background: var(--accent-soft); border-color: transparent; }
+.chat-answer { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 0 calc(8px + env(safe-area-inset-bottom)); background: var(--bg); }
+.chat-why { margin: 0; padding: 10px 14px; border-radius: var(--r-sm); background: var(--bad-soft); font-size: 0.94rem; }
+@media (max-width: 640px) {
+  .session-body { padding-bottom: calc(158px + env(safe-area-inset-bottom)); }
+  .pic { min-height: 112px; }
+}
+@media (max-width: 350px) {
+  .say-row .neo { display: none; }
+  .talk { padding-left: 10px; padding-right: 10px; }
+  .unit-head { gap: 10px; padding: 12px; }
+  .onb-ui-lang .seg-item { padding: 0 6px; font-size: 0.78rem; }
+}

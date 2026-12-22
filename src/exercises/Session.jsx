@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { X, Check, XCircle, Timer, Sparkles, RotateCcw, ArrowRight, Flame, MicOff, Hourglass } from 'lucide-react';
+import { X, Timer, Sparkles, RotateCcw, ArrowRight, Flame, MicOff, Hourglass } from 'lucide-react';
 import { Item } from './items.jsx';
+import { explainWrong } from './generators.js';
+import { Neo } from '../components/Neo.jsx';
 import { Bar, Confetti, Ring, Nl } from '../components/ui.jsx';
-import { addXP, answerWord, reviewWord, recordCombo, finishExercise, recordAnswer, currentStreak, useStore, todayXP, getLater, saveLater, dropLater } from '../lib/store.js';
+import { addXP, answerWord, reviewWord, setKnown, recordCombo, finishExercise, recordAnswer, currentStreak, useStore, todayXP, getLater, saveLater, dropLater } from '../lib/store.js';
 import { useBusy } from '../lib/celebrate.js';
 import { sfx } from '../lib/sounds.js';
 import { stopSpeaking } from '../lib/speech.js';
@@ -18,6 +20,7 @@ export function Session({
   onFinish, resultExtra, doneTo, doneLabel = t('Готово'), emptyText = t('Здесь пока нет заданий.'),
   later = true, // можно ли отложить упражнение в «Незаконченное» (вызов дня — нельзя)
   canRetry = true, // кнопка «Ещё раз» на итогах (в дуэли результат отправляется один раз)
+  exitTo, // ссылка «К курсу» под кнопками итогов (в шагах пути главная кнопка ведёт дальше)
   countReviews = false, // ответы считаются повторениями слов (для статистики и заданий дня)
 }) {
   const navigate = useNavigate();
@@ -43,7 +46,7 @@ export function Session({
   const mistakes = useRef([]);
   const started = useRef(performance.now());
   const result = useRef(null);
-  const baseCount = useRef(queue.length);
+  const baseCount = useRef(countable(queue)); // знакомство со словом — не задание
   const postponed = useRef([]); // задания на произношение, отложенные кнопкой «Не могу говорить»
   const [shelved, setShelved] = useState(false);
   const shelvedRef = useRef(false);
@@ -87,7 +90,8 @@ export function Session({
       recordAnswer(ok);
       if (!ok) mistakes.current.push({ item, correct: info.correct });
     }
-    if (srs && item.wordId) (countReviews && isFirst ? reviewWord : answerWord)(item.wordId, info.grade || (ok ? 'good' : 'again'));
+    // last === false — слово в этом уроке спросим ещё раз: в памяти отмечаем только ошибку
+    if (srs && item.wordId && (item.last !== false || !ok)) ((countReviews || item.review) && isFirst ? reviewWord : answerWord)(item.wordId, info.grade || (ok ? 'good' : 'again'));
     let comboHit = null;
     if (ok) {
       const c = combo + 1;
@@ -105,7 +109,7 @@ export function Session({
       setCombo(0);
       sfx.bad();
     }
-    setFb({ ok, correct: info.correct, note: info.note, showCorrect: !!info.showCorrect, yours: info.yours, combo: comboHit });
+    setFb({ ok, meant: ok ? null : explainWrong(item, info.picked), correct: info.correct, note: info.note, showCorrect: !!info.showCorrect, yours: info.yours, combo: comboHit });
     setPhase('feedback');
     // Ошибку повторим в конце упражнения
     if (!ok && retryMistakes && isFirst && item.kind !== 'match' && item.kind !== 'speak') {
@@ -151,6 +155,19 @@ export function Session({
     setShelved(true);
   }, [phase, queue, idx, finish, laterKey, path, title]);
 
+  // Знакомство со словом: просто идём дальше. knows — «Уже знаю»: лёгкие вопросы про это слово убираем
+  const passIntro = useCallback((knows) => {
+    if (phaseRef.current !== 'answer' || item?.kind !== 'intro') return;
+    stopSpeaking();
+    if (knows) {
+      setKnown(item.wordId, true);
+      const easy = (it, i) => i > idx && it.wordId === item.wordId && it.last === false;
+      baseCount.current -= queue.filter(easy).length;
+      setQueue(queue.filter((it, i) => !easy(it, i)));
+    }
+    setIdx((i) => i + 1);
+  }, [item, idx, queue]);
+
   const next = useCallback(() => {
     if (phaseRef.current !== 'feedback') return;
     stopSpeaking();
@@ -174,7 +191,7 @@ export function Session({
     firstTry.current = new Map();
     mistakes.current = [];
     started.current = performance.now();
-    baseCount.current = q.length;
+    baseCount.current = countable(q);
     postponed.current = [];
     bestCombo.current = 0;
     comboXp.current = 0;
@@ -214,7 +231,8 @@ export function Session({
     return (
       <Result
         title={title} r={result.current} mistakes={mistakes.current} onRetry={canRetry ? restart : null}
-        doneTo={doneTo || back || '/'} doneLabel={doneLabel} extra={resultExtra?.(result.current)}
+        words={queue.filter((it) => it.kind === 'intro')} exitTo={exitTo}
+        doneTo={(typeof doneTo === 'function' ? doneTo() : doneTo) || back || '/'} doneLabel={doneLabel} extra={resultExtra?.(result.current)}
       />
     );
   }
@@ -249,7 +267,7 @@ export function Session({
           >
             <div className={cx('item-anim', phase === 'feedback' && fb && (fb.ok ? 'is-ok' : 'is-bad'))}>
               {item.title && <div className="item-title">{item.retry && <span className="retry-tag">{t('Повтор ошибки')}</span>}{item.title}</div>}
-              <Item item={item} onAnswer={answer} locked={phase !== 'answer'} />
+              <Item item={item} onAnswer={answer} onNext={() => passIntro(false)} onKnow={() => passIntro(true)} locked={phase !== 'answer'} />
               {item.kind === 'speak' && later && phase === 'answer' && (
                 <button type="button" className="btn btn-ghost cant-speak" onClick={cantSpeak}>
                   <MicOff size={16} /> {t('Не могу говорить сейчас')}
@@ -268,7 +286,7 @@ export function Session({
             role="status"
           >
             <div className="feedback-inner">
-              <div className="fb-icon">{fb.ok ? <Check size={22} /> : <XCircle size={22} />}</div>
+              <Neo mood={fb.ok ? 'cheer' : 'sad'} size={54} className="fb-neo" />
               <div className="fb-text">
                 <b>{fb.ok ? (fb.showCorrect ? t('Почти правильно') : pickPraise()) : t('Не совсем')}</b>
                 {fb.correct && fb.yours ? (() => {
@@ -280,6 +298,7 @@ export function Session({
                     </>
                   );
                 })() : fb.correct && (!fb.ok || fb.showCorrect) && <span>{t('Правильно: {answer}', { answer: <Nl text={fb.correct} /> })}</span>}
+                {fb.meant && <span className="fb-note">{t('А {word} — это «{meaning}»', { word: <Nl text={fb.meant[0]} />, meaning: fb.meant[1] })}</span>}
                 {fb.note && <span className="fb-note">{fb.note}</span>}
                 {fb.combo && <span className="fb-combo"><Flame size={14} /> {t('Комбо ×{n}! +{xp} XP', { n: fb.combo.n, xp: fb.combo.xp })}</span>}
               </div>
@@ -315,10 +334,11 @@ function Marked({ chars, ok }) {
   return <span lang={LANG}>{chars.map((c, k) => (ok[k] ? c : <mark key={k} className="diff-bad">{c}</mark>))}</span>;
 }
 
+const countable = (list) => list.filter((it) => it.kind !== 'intro').length;
 // Задание для сохранения: без пометки «повтор ошибки»
 const clean = ({ retry, ...it }) => ({ ...it, uid: String(it.uid).replace(/(:r)+$/, '') });
 
-const PRAISE = [t('Верно!'), t('Отлично!'), 'Goed zo!', t('Так держать!'), 'Prima!', t('Точно!'), 'Heel goed!'];
+const PRAISE = [t('Верно!'), t('Отлично!'), t('Так держать!'), t('Точно!'), ...(LANG === 'nl' ? ['Goed zo!', 'Prima!', 'Heel goed!'] : ['Well done!', 'Great job!', 'Perfect!'])];
 const pickPraise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
 
 export function SessionTop({ title, onClose, value, right }) {
@@ -334,7 +354,7 @@ export function SessionTop({ title, onClose, value, right }) {
   );
 }
 
-function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
+export function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra, words = [], exitTo }) {
   const streak = useStore(currentStreak);
   const goal = useStore((s) => s.profile.dailyGoal);
   const today = useStore(todayXP);
@@ -345,9 +365,10 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
       {great && <Confetti />}
       <motion.div className="result-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
         <div className="eyebrow">{title}</div>
-        <Ring value={r.pct / 100} size={148} stroke={12} className={cx('result-ring', great ? 'good' : r.pct >= 50 ? 'mid' : 'low')}>
+        <div className="result-top"><Neo mood={great ? 'cheer' : r.pct >= 50 ? 'happy' : 'think'} size={92} />
+        <Ring value={r.pct / 100} size={112} stroke={10} className={cx('result-ring', great ? 'good' : r.pct >= 50 ? 'mid' : 'low')}>
           <span className="result-pct">{r.pct}%</span>
-        </Ring>
+        </Ring></div>
         <h1 className="as-h2">{msg}</h1>
         <p className="muted">{t('{correct} из {total} с первой попытки', { correct: r.correct, total: r.total })}</p>
         <div className="result-stats">
@@ -364,6 +385,12 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
           <span className="muted">{Math.min(today, goal)}/{goal} XP</span>
         </div>
         {extra}
+        {words.length > 0 && (
+          <div className="result-words">
+            <b className="small">{t('Новые слова')}</b>
+            <ul>{words.map((w) => <li key={w.uid}>{w.img && <span aria-hidden="true">{w.img}</span>}<Nl text={w.nl} /><span className="muted">{w.ru}</span></li>)}</ul>
+          </div>
+        )}
         {mistakes.length > 0 && (
           <details className="mistakes">
             <summary>{t('Ошибки ({n})', { n: mistakes.length })}</summary>
@@ -381,6 +408,7 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
           {onRetry && <button type="button" className="btn btn-secondary" onClick={onRetry}><RotateCcw size={16} /> {t('Ещё раз')}</button>}
           <Link to={doneTo} className="btn btn-primary">{doneLabel} <ArrowRight size={16} /></Link>
         </div>
+        {exitTo && <Link to={exitTo} className="link small">{t('К курсу')}</Link>}
       </motion.div>
     </div>
   );
@@ -389,6 +417,7 @@ function Result({ title, r, mistakes, onRetry, doneTo, doneLabel, extra }) {
 function describe(item) {
   if (item.kind === 'order') return item.ru;
   if (item.kind === 'speak') return item.nl;
+  if (item.kind === 'spell') return item.ru;
   if (item.prompt?.audio) return t('Аудирование');
   return item.prompt?.text || item.title || '';
 }

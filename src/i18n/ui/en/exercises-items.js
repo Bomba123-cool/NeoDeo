@@ -35,4 +35,8 @@ export default {
   "Получилось похоже": "Sounded similar",
   "Ещё не очень": "Not quite yet",
   "Я произнёс(ла) вслух": "I said it out loud",
+  "Уже знаю": "I know it",
+  "Дальше": "Next",
+  "Артикль": "Article",
+  "Стереть букву": "Delete a letter",
 };
